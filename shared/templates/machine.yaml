@@ -1,0 +1,26 @@
+# 新增机器模板
+# 复制到 machines/<目录名>/machine.yaml 后按实际硬件修改
+# 目录名规则: <SMBIOS机型小写>-<CPU>-<显卡缩写>，例: macpro7-1-i5-9400f-gtx1660ti
+
+id: 目录名本身
+display_name: 这台机器叫什么（自己认得出的名字）
+smbios_model: MacPro7,1        # 伪装目标机型
+cpu: Intel Core i5-9400F
+board: 主板型号
+memory: 32GB
+gpu: NVIDIA GeForce GTX 1660 Ti 6GB (NullMoth)
+wifi: Intel AX210 (8086:2725) + ForbiddenItlwm 0.7.0
+bluetooth: Intel 8087:0032 板载 + 外置 dongle
+ethernet: Realtek RTL8111
+storage:
+  system: 系统盘型号 + 分区布局
+  data: 数据盘型号 + 文件系统 + 卷名
+  maintenance_usb: U 盘型号 + 卷标
+macos: 15.8.3 (24H241)
+opencore: DBG-109-2026-10-21
+smbios_redacted: true          # config.plist 里的 SMBIOS 已替换为 REDACTED
+boot_args: 原样抄 boot-args 字符串
+csr_active_config: C%0a%00%00
+status: stable                 # stable / testing / broken
+verified_at: 2026-12-07
+tags: []

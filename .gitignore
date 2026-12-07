@@ -1,0 +1,13 @@
+# 本地私有敏感词表（不进仓库）
+.secrets.local
+
+# 二进制与中间产物
+*.kext/
+*.efi
+*.zip
+*.dmg
+*.aml.bak
+opencore-*.txt
+
+# 系统
+.DS_Store

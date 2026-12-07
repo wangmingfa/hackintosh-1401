@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+*.plist   text diff
+*.md      text
+*.sh      text eol=lf
+*.yaml    text

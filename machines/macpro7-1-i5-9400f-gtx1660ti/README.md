@@ -1,0 +1,60 @@
+# wmf的Mac Pro（i5-9400F / MacPro7,1 伪装）
+
+台式黑苹果，台式机主板 + 独立显卡方案。日常使用稳定，Wi‑Fi、蓝牙、有线网、睡眠、音频均可用。
+
+## 硬件
+
+| 部件 | 型号 | 说明 |
+|---|---|---|
+| CPU | Intel i5-9400F | 六核六线程，无核显 |
+| 主板 | 技嘉 B365 HD3 | LGA1151 / B365 芯片组 |
+| 显卡 | NVIDIA GTX 1660 Ti 6GB | 走 `NullMoth` 驱动（NVIDIA Web Driver 时代的兼容补丁） |
+| 内存 | 32GB | |
+| 系统盘 | WDC WDS120G2G0A 120G SSD | `disk1s1` 为 ESP（卷标 `EFI`，装 OC），`disk1s3` 为 macOS APFS 容器 |
+| 数据盘 | TOSHIBA DT01ACA100 1TB | HFS+，卷名 `Data`，`~/Downloads`、`~/Documents`、`~/Pictures`、`~/Movies`、`~/Music` 软链至此 |
+| 有线网卡 | Realtek RTL8111 | `RealtekRTL8111.kext` 2.4.2 |
+| 无线网卡 | Intel AX210（`8086:2725`） | 用 `ForbiddenItlwm` 0.7.0，原生驱动 Wi‑Fi 开关正常 |
+| 蓝牙 | 板载 Intel `8087:0032` + 外置 CSR8510 A10 dongle | **实际接活的是外置 dongle**（USB `0a12:0001`） |
+| 维护盘 | U 盘 MiniKing 32G，卷标 `1401` | 含完整 EFI + 维护手册，所有机器共用 |
+
+## 软件
+
+| 项 | 值 |
+|---|---|
+| macOS | 15.8.3（24H241）Sequoia |
+| OpenCore | DBG-109-2026-10-21（调试版） |
+| SMBIOS | MacPro7,1（伪装，序列号已脱敏） |
+| SIP / AMFI | `csr-active-config = C%0a%00%00`，AMFI 由 `AMFIPass` + boot-args 放开 |
+| 启动参数 | 见下方 `boot-args` 原文 |
+
+```
+-v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 gfxrst=4 nvrmsettle=10000
+```
+
+## 关键配置点
+
+- **OC 在硬盘 ESP（`disk1s1`）**，卷标 `EFI`。Windows 的 EFI 已删除，避免抢启动项。
+- **`PickerMode=External` + `ScanPolicy=0` + `AllowSetDefault=true` + `Timeout=5` + `HideAuxiliary=false`**：直接进 OC 选择界面，能看到所有卷。
+- **双 `NO NAME` 已解决**：原是两个 FAT 卷（Fedora ESP、U 盘 BPB 卷标）没名字，已分别改名为 `FEDORA`、`1401`。
+- **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`，缺这两个键蓝牙会发现不了设备。
+- **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。
+- **kext 顺序不能乱**：见 `kexts/MANIFEST.md`，`Lilu` 必须第一，`VirtualSMC` 的传感器 kext 必须紧跟 `VirtualSMC`。
+
+## 已知问题
+
+1. **刷成 75Hz 会黑屏**。本机显示器 + NullMoth 组合下只有 60Hz 稳。恢复办法：另一台机器 SSH 进来，或用 `osascript` 通过 System Events 触发重启，别硬断电。
+2. **Wi‑Fi 开关灰掉**：只装 `itlwm` 时出现，换 `ForbiddenItlwm` 后消失。
+3. **标准目录（`~/Downloads` 等）改名必须 sudo**：即使给 App 开了"完全磁盘访问权限"也会 `Permission denied`，这是 macOS 对这几个目录的系统级保护，Finder 右键也不会出现重命名项。
+4. **机械盘抹掉时被 `mds` 占用**报 `-69888`：先在磁盘工具里退出/关闭 Spotlight 索引再抹；NTFS 由 FSKit 挂载时 `mdutil -i off` 会报 `-400`，属正常现象。
+5. **`diskutil mount disk1s1` 无 sudo 会失败**：ESP 挂载需要管理员权限。
+
+## 从零恢复
+
+1. 取一张 32G 以上 U 盘，格式化 FAT32，卷标 `1401`
+2. 从本仓库 `config.plist` 起手，用 GenSMBIOS 生成自己的 MacPro7,1 序列号
+3. 按 `kexts/MANIFEST.md` 下载 16 个启用的 kext（禁用的 `itlwm` 可以不装），按给定顺序放入 `EFI/OC/Kexts/`
+4. 复制 `acpi/` 到 `EFI/OC/ACPI/`，在 config 的 `ACPI → Add` 里逐条启用
+5. 把 `EFI/` 整个拷到 U 盘，`diskutil mount` 目标机 ESP 后替换 `EFI/OC`
+6. 首次启动加 `-v` 看卡在哪，对照 `docs/OpenCore维护手册.md` 排错
+
+完整细节见 [`docs/OpenCore维护手册.md`](docs/OpenCore维护手册.md)。

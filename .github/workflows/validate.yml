@@ -1,0 +1,46 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验 plist 合法性 + SMBIOS 脱敏
+        run: |
+          python3 - <<'PY'
+          import glob, plistlib, sys
+          fail = False
+          for path in glob.glob("machines/*/config.plist"):
+              try:
+                  with open(path, "rb") as f:
+                      d = plistlib.load(f)
+              except Exception as e:
+                  print(f"✗ {path}: 解析失败 {e}"); fail = True; continue
+              g = d.get("PlatformInfo", {}).get("Generic", {})
+              for k in ("SystemSerialNumber", "MLB", "SystemUUID"):
+                  v = g.get(k)
+                  if v not in (None, "REDACTED", ""):
+                      print(f"✗ {path}: {k} 未脱敏"); fail = True
+              rom = g.get("ROM")
+              if rom is not None and (not isinstance(rom, bytes) or rom.count(0) != len(rom)):
+                  print(f"✗ {path}: ROM 未置零"); fail = True
+              print(f"✓ {path}")
+          sys.exit(1 if fail else 0)
+          PY
+
+      - name: 禁止入库二进制与日志
+        run: |
+          if git ls-files | grep -Ei '\.kext$|\.kext/|\.efi$|\.zip$|\.dmg$|opencore-.*\.txt$'; then
+            echo "✗ 发现不应入库的二进制或日志文件"; exit 1
+          fi
+          echo "✓ 无二进制入库"
+
+      - name: 大文件检查
+        run: |
+          git ls-files -z | xargs -0 -I{} du -k "{}" | awk '$1 > 5000 {print "✗ 超过5MB: "$2; f=1} END{exit f}'
