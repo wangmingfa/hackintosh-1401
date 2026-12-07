@@ -645,7 +645,9 @@ U 盘是"能救命的备份"，仓库是"能讲清楚为什么这么配的档案
 
 ### 16.2 存放位置与结构约定
 
-仓库放在数据盘：`/Volumes/Data/Projects/hackintosh-1401`，家目录里留了一个软链 `~/hackintosh-1401` 方便访问。483KB 的纯文本本来放系统盘也无所谓，但放在 Projects 下可以和代码仓库统一管理，将来体积涨起来（比如加截图）也不占系统盘。
+仓库放在数据盘：`/Volumes/Data/Projects/hackintosh-1401`，**直接用真实路径访问**，家目录里不再留软链。483KB 的纯文本本来放系统盘也无所谓，但放在 Projects 下可以和代码仓库统一管理，将来体积涨起来（比如加截图）也不占系统盘。
+
+家目录有一个 `~/AGENTS.md`，写明「项目一律放 `/Volumes/Data/Projects`」，以及数据盘各目录的用途。新装机器或换人接手时先看它。
 
 
 ```
@@ -664,7 +666,7 @@ shared/scripts/                          脱敏、自检、快照导出、软链
 ### 16.3 四个脚本怎么用
 
 ```bash
-cd /Volumes/Data/Projects/hackintosh-1401    # 仓库在数据盘，~/hackintosh-1401 是软链
+cd /Volumes/Data/Projects/hackintosh-1401    # 数据盘真实路径，家目录没有软链
 
 # 1) 从 ESP 导出可公开快照：脱敏 config + 同步 ACPI + 打印 kext 版本
 sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
@@ -709,4 +711,5 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-07 14:50 建立公开仓库 `wangmingfa/hackintosh-1401`，首提交 + tag `macpro71-2026.12.07`
 - 2026-12-07 15:05 修正 CI 误判 `kexts/MANIFEST.md` 为二进制
 - 2026-12-07 15:20 清除手册第 183 行明文热点与密码，重建仓库历史后重新推送
-- 2026-12-07 15:10 仓库迁移到 `/Volumes/Data/Projects/hackintosh-1401`（原 `~/`，留软链）
+- 2026-12-07 15:10 仓库迁移到 `/Volumes/Data/Projects/hackintosh-1401`（原 `~/`）
+- 2026-12-07 15:35 删除 `~/hackintosh-1401` 软链，统一走真实路径；家目录新增 `AGENTS.md`（项目目录约定 + 数据盘各文件夹用途）
