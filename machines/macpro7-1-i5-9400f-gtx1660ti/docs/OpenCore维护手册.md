@@ -683,6 +683,8 @@ sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 ./shared/scripts/verify-mounts.sh
 ```
 
+> 开机 Wi‑Fi 自愈脚本（解决冷启动后搜不到 Wi‑Fi）：`shared/scripts/wifi-boot-fix.sh`、`install-wifi-boot-fix.sh`、`uninstall-wifi-boot-fix.sh`，完整用法见 `shared/docs/wifi-boot-fix.md`。
+
 ### 16.4 新增一台机器
 
 1. `cp shared/templates/machine.yaml machines/<新目录>/machine.yaml`，按实际硬件改
@@ -713,3 +715,4 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-07 15:20 清除手册第 183 行明文热点与密码，重建仓库历史后重新推送
 - 2026-12-07 15:10 仓库迁移到 `/Volumes/Data/Projects/hackintosh-1401`（原 `~/`）
 - 2026-12-07 15:35 删除 `~/hackintosh-1401` 软链，统一走真实路径；家目录新增 `AGENTS.md`（项目目录约定 + 数据盘各文件夹用途）
+- 2026-12-16 11:40 新增开机 Wi‑Fi 自愈脚本（`wifi-boot-fix`）：检测 + 修复、安装、卸载三个脚本入仓，说明见 `shared/docs/wifi-boot-fix.md`

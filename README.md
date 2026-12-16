@@ -21,7 +21,8 @@
 │     ├─ kexts/           MANIFEST.md（版本 + 下载地址，不含二进制）
 │     └─ docs/            这台机器的维护手册
 ├─ shared/
-│  ├─ scripts/            脱敏、密钥自检、快照导出、软链校验
+│  ├─ scripts/            脱敏、密钥自检、快照导出、软链校验、开机 Wi‑Fi 自愈
+│  ├─ docs/               专题说明（如 [开机 Wi‑Fi 自愈脚本](shared/docs/wifi-boot-fix.md)）
 │  └─ templates/          新增机器时的模板
 └─ .github/workflows/     校验（plist 合法性 + 敏感值扫描）
 ```

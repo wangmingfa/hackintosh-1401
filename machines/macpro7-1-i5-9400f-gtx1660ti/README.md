@@ -47,6 +47,7 @@
 3. **标准目录（`~/Downloads` 等）改名必须 sudo**：即使给 App 开了"完全磁盘访问权限"也会 `Permission denied`，这是 macOS 对这几个目录的系统级保护，Finder 右键也不会出现重命名项。
 4. **机械盘抹掉时被 `mds` 占用**报 `-69888`：先在磁盘工具里退出/关闭 Spotlight 索引再抹；NTFS 由 FSKit 挂载时 `mdutil -i off` 会报 `-400`，属正常现象。
 5. **`diskutil mount disk1s1` 无 sudo 会失败**：ESP 挂载需要管理员权限。
+6. **开机后 Wi‑Fi 开着但搜不到任何网络**：ForbiddenItlwm 0.7.0 冷启动初始化问题，手动关开一次 Wi‑Fi 即恢复。已提供开机自愈脚本兜底，安装/验证/卸载见 [`shared/docs/wifi-boot-fix.md`](../../shared/docs/wifi-boot-fix.md)。
 
 ## 从零恢复
 
