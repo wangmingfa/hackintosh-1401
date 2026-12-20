@@ -34,7 +34,7 @@
 ## 安装
 
 ```bash
-cd /Volumes/Data/Projects/hackintosh-1401
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
 sudo ./shared/scripts/install-wifi-boot-fix.sh
 ```
 
@@ -89,7 +89,7 @@ Wi‑Fi 本来就是关的时：
 ## 不安装也能手动用
 
 ```bash
-cd /Volumes/Data/Projects/hackintosh-1401
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
 
 # 只检测当前是否正常（立刻执行，不延迟、不修复）；正常退出码 0，异常退出码 1
 ./shared/scripts/wifi-boot-fix.sh --check-only
@@ -131,7 +131,7 @@ WIFI_FIX_RETRIES=5 WIFI_FIX_LOG=/tmp/wifi-fix.log ./shared/scripts/wifi-boot-fix
 ## 卸载
 
 ```bash
-cd /Volumes/Data/Projects/hackintosh-1401
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
 sudo ./shared/scripts/uninstall-wifi-boot-fix.sh
 ```
 

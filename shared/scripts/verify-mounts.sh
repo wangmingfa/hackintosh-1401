@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # 检查五个标准目录是否已软链到数据盘，以及数据盘是否在位
 # 用法: ./verify-mounts.sh
+# 数据盘卷默认挂载在 /Volumes/Data，卷名不同时可覆盖：
+#   DATA_DIR=/Volumes/<数据盘卷名> ./verify-mounts.sh
 set -uo pipefail
 
-DATA="/Volumes/Data"
+DATA="${DATA_DIR:-/Volumes/Data}"
 FAIL=0
 
 echo "数据盘: $DATA"

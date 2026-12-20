@@ -1,5 +1,11 @@
 #!/bin/bash
 # 将 EFI 中的 ForbiddenItlwm 替换为 0.8.0-alpha.1 Tahoe 版本（适用于 macOS 26）
+# 用法: sudo ./install-forbidden-itlwm-tahoe.sh
+# 可选环境变量:
+#   ZIP          安装包路径（默认: ~/Downloads/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip）
+#   BACKUP_ROOT  原 EFI 备份根目录（默认: ~/EFI-backups）
+#   EFI_DEV      EFI 分区标识，如 disk1s1（默认自动检测启动盘的 EFI 分区）
+#   EFI_ROOT     已挂载的 EFI 卷路径（默认: /Volumes/EFI）
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -7,9 +13,16 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-ZIP="/Volumes/Share/黑苹果/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip"
-EFI_DEV="disk1s1"
-BACKUP_ROOT="/Volumes/Data/AppData/EFI-backups"
+# sudo 下 $HOME 可能指向 root，优先取调用 sudo 的用户家目录
+if [ -n "${SUDO_USER:-}" ]; then
+  USER_HOME="$(eval echo "~${SUDO_USER}")"
+else
+  USER_HOME="$HOME"
+fi
+
+ZIP="${ZIP:-$USER_HOME/Downloads/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip}"
+BACKUP_ROOT="${BACKUP_ROOT:-$USER_HOME/EFI-backups}"
+EFI_ROOT="${EFI_ROOT:-/Volumes/EFI}"
 
 if [ ! -f "$ZIP" ]; then
   echo "找不到压缩包：$ZIP"
@@ -30,10 +43,24 @@ VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO")"
 ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO")"
 echo "待安装版本：$VER ($ID)"
 
-if [ ! -f /Volumes/EFI/EFI/OC/config.plist ]; then
+if [ ! -f "$EFI_ROOT/EFI/OC/config.plist" ]; then
+  if [ -z "${EFI_DEV:-}" ]; then
+    BOOT_WHOLE="$(diskutil info / | awk -F: '/Part of Whole/ {gsub(/^ +| +$/, "", $2); print $2; exit}')"
+    if [ -n "$BOOT_WHOLE" ]; then
+      # APFS 启动卷在合成盘上，需追溯到物理磁盘再找 EFI 分区
+      PHYS_STORE="$(diskutil info "$BOOT_WHOLE" 2>/dev/null | awk -F: '/APFS Physical Store/ {gsub(/^ +| +$/, "", $2); print $2; exit}')"
+      if [ -n "$PHYS_STORE" ]; then
+        BOOT_WHOLE="${PHYS_STORE%s*}"
+      fi
+      EFI_DEV="$(diskutil list "$BOOT_WHOLE" 2>/dev/null | awk '/EFI/ {print $NF; exit}')"
+    fi
+  fi
+  if [ -z "${EFI_DEV:-}" ]; then
+    echo "未找到 $EFI_ROOT/EFI/OC/config.plist，且无法自动识别 EFI 分区；请用 EFI_DEV=diskXsY 指定"
+    exit 1
+  fi
   diskutil mount "$EFI_DEV" >/dev/null
 fi
-EFI_ROOT="/Volumes/EFI"
 CFG="$EFI_ROOT/EFI/OC/config.plist"
 KEXT_DIR="$EFI_ROOT/EFI/OC/Kexts"
 if [ ! -f "$CFG" ]; then

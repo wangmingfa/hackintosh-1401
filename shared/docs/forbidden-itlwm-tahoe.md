@@ -34,21 +34,26 @@
 脚本会依次完成：
 
 1. 解压并校验 `ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip` 中的 `ForbiddenItlwm.kext`（版本与 bundle ID 校验）；
-2. 挂载 macOS 的 EFI 分区（本机 `disk1s1`）；
-3. 把整个 `EFI/EFI` 备份到 `/Volumes/Data/AppData/EFI-backups/EFI-<时间戳>/EFI`；
+2. 自动检测并挂载启动盘的 EFI 分区（也可用环境变量 `EFI_DEV=diskXsY` 指定）；
+3. 把整个 `EFI/EFI` 备份到 `~/EFI-backups/EFI-<时间戳>/EFI`（可用 `BACKUP_ROOT` 指定其他位置）；
 4. 替换 `/Volumes/EFI/EFI/OC/Kexts/ForbiddenItlwm.kext`；
 5. 校验并确保 `config.plist` 中 `ForbiddenItlwm.kext` 启用、旧 `itlwm.kext` 禁用；
 6. `plutil -lint` 校验 `config.plist`。
 
 ### 使用方法
 
-把压缩包放到 `/Volumes/Share/黑苹果/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip`，然后执行：
+把压缩包放到 `~/Downloads/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip`，然后执行：
 
 ```bash
-sudo /Volumes/Data/Projects/hackintosh-1401/shared/scripts/install-forbidden-itlwm-tahoe.sh
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
+sudo ./shared/scripts/install-forbidden-itlwm-tahoe.sh
 ```
 
-> 若脚本是从 Share 目录运行时，需要保证脚本里的 `ZIP` 路径与你实际压缩包位置一致。
+压缩包放在其他位置时，用 `ZIP` 指定：
+
+```bash
+sudo ZIP=/path/to/ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip ./shared/scripts/install-forbidden-itlwm-tahoe.sh
+```
 
 完成后**重启**。
 
@@ -72,8 +77,10 @@ system_profiler SPAirPortDataType | grep -E "Card Type|Firmware Version|Status"
 脚本执行前的完整 EFI 备份位于：
 
 ```
-/Volumes/Data/AppData/EFI-backups/EFI-20261220-091759/EFI
+<备份根目录>/EFI-20261220-091759/EFI
 ```
+
+默认备份根目录是 `~/EFI-backups`；若执行脚本时设置过 `BACKUP_ROOT`，则换成对应目录。
 
 需要回滚时挂载 EFI 后覆盖回原 EFI 即可（回滚后 macOS 26 上 Wi‑Fi 会恢复为不可用状态，仅用于排障）。
 
