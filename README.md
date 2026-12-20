@@ -24,8 +24,8 @@
 │        ├─ config.plist  已脱敏的 OpenCore 配置
 │        └─ kexts/MANIFEST.md  kext 版本 + 下载地址（不放二进制）
 ├─ shared/
-│  ├─ scripts/            脱敏、密钥自检、快照导出、软链校验、开机 Wi‑Fi 自愈、Tahoe 修复脚本（Wi‑Fi / 声卡 / 蓝牙）
-│  ├─ docs/               专题说明（如 [开机 Wi‑Fi 自愈脚本](shared/docs/wifi-boot-fix.md)、[Tahoe 音频修复](shared/docs/ioaudiohda-tahoe.md)、[Tahoe 蓝牙修复](shared/docs/intel-bluetooth-tahoe.md)）
+│  ├─ scripts/            脱敏、密钥自检、快照导出、软链校验、开机 Wi‑Fi 自愈、OpenCanopy 主题与 Tahoe 修复脚本
+│  ├─ docs/               专题说明（如 [开机 Wi‑Fi 自愈脚本](shared/docs/wifi-boot-fix.md)、[Tahoe 音频修复](shared/docs/ioaudiohda-tahoe.md)、[Tahoe 蓝牙修复](shared/docs/intel-bluetooth-tahoe.md)、[OpenCore 引导主题](shared/docs/opencore-theme.md)）
 │  └─ templates/          新增机器时的模板
 └─ .github/workflows/     校验（plist 合法性 + 敏感值扫描）
 ```

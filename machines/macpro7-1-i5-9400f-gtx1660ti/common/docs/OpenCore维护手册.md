@@ -716,6 +716,8 @@ sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 > 开机 Wi‑Fi 自愈脚本（解决冷启动后搜不到 Wi‑Fi）：`shared/scripts/wifi-boot-fix.sh`、`install-wifi-boot-fix.sh`、`uninstall-wifi-boot-fix.sh`，完整用法见 `shared/docs/wifi-boot-fix.md`。
 >
 > macOS 26 Tahoe 专项修复脚本：`shared/scripts/install-forbidden-itlwm-tahoe.sh`（Wi‑Fi）、`shared/scripts/install-ioaudiohda-tahoe.sh`（声卡）和 `shared/scripts/install-intel-bluetooth-tahoe.sh`（蓝牙），说明分别见 `shared/docs/forbidden-itlwm-tahoe.md`、`shared/docs/ioaudiohda-tahoe.md`、`shared/docs/intel-bluetooth-tahoe.md`。
+>
+> OpenCanopy 引导主题切换脚本：`shared/scripts/install-opencore-theme.sh`（默认 `Blackosx\BsxDarkFenceBlue1`），说明见 `shared/docs/opencore-theme.md`。两份 `config.plist` 的 `Misc → Boot → PickerVariant` 已指向该主题，`PickerAttributes=17`。
 
 ### 16.4 新增一台机器
 
@@ -752,3 +754,4 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-20 09:58 新增 macOS 26 Tahoe 声卡修复脚本 `install-ioaudiohda-tahoe.sh`，说明见 `shared/docs/ioaudiohda-tahoe.md`
 - 2026-12-20 10:30 新增 macOS 26 Tahoe 蓝牙修复脚本 `install-intel-bluetooth-tahoe.sh`，说明见 `shared/docs/intel-bluetooth-tahoe.md`
 - 2026-12-20 10:05 配置按 macOS 版本拆分：`common/` 放公共 ACPI/文档，`macos-15-sequoia/` 与 `macos-26-tahoe/` 各自保存 config 与 kext 清单
+- 2026-12-20 OpenCanopy 主题改用 `Blackosx\BsxDarkFenceBlue1`，新增 `install-opencore-theme.sh` 与 `shared/docs/opencore-theme.md`

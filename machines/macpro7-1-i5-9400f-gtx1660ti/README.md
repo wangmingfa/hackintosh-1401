@@ -47,6 +47,7 @@
 
 - **OC 在硬盘 ESP（`disk1s1`）**，卷标 `EFI`。Windows 的 EFI 已删除，避免抢启动项。
 - **`PickerMode=External` + `ScanPolicy=0` + `AllowSetDefault=true` + `Timeout=5` + `HideAuxiliary=false`**：直接进 OC 选择界面，能看到所有卷。
+- **引导主题**：OpenCanopy 使用 `Blackosx\BsxDarkFenceBlue1`（`PickerVariant=Blackosx\BsxDarkFenceBlue1`，`PickerAttributes=17`），Windows/macOS/Recovery/工具图标区分明显；安装与回滚见 [`shared/docs/opencore-theme.md`](../../shared/docs/opencore-theme.md)。
 - **双 `NO NAME` 已解决**：原是两个 FAT 卷（Fedora ESP、U 盘 BPB 卷标）没名字，已分别改名为 `FEDORA`、`1401`。
 - **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`；macOS 26 配置同时在 `NVRAM → Delete` 里清理这两个键，防止残留 `01` 失败标记。Tahoe 还需把 `IntelBluetoothFirmware`、`IntelBTPatcher` 换成 lshbluesky 2.5.4，否则 `bluetoothd` 会每 17 秒崩溃一次。
 - **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。macOS 15 用 `0.7.0-beta.2-Sequoia`，macOS 26 必须用 `0.8.0-alpha.1-Tahoe`，旧版在 Tahoe 上不会加载。
