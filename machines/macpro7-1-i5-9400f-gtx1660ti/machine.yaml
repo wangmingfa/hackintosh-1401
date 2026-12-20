@@ -6,7 +6,7 @@ board: 技嘉 B365 HD3（LGA1151 / B365 芯片组）
 memory: 32GB
 gpu: NVIDIA GeForce GTX 1660 Ti 6GB (NullMoth)
 wifi: Intel AX210 (8086:2725) + ForbiddenItlwm（按 macOS 版本选择构建）
-bluetooth: Intel 8087:0032 板载 + 外置 CSR8510 A10 dongle (0a12:0001)
+bluetooth: Intel AX210 板载 (USB 8087:0032)；Tahoe 用 IntelBluetoothFirmware/IntelBTPatcher 2.5.4（lshbluesky），Sequoia 用 2.4.0 + 可选外置 CSR8510 A10 dongle (0a12:0001)
 ethernet: Realtek RTL8111
 storage:
   system: WDC WDS120G2G0A-00JH30 120GB SSD (disk1s1 ESP + disk1s3 APFS)
@@ -19,6 +19,7 @@ supported_macos:
     dir: macos-15-sequoia
     audio: AppleALC 1.9.9 + layout-id=5
     wifi_kext: ForbiddenItlwm 0.7.0-beta.2 (Sequoia)
+    bluetooth_kext: IntelBluetoothFirmware/IntelBTPatcher 2.4.0 + BlueToolFixup 2.7.2
     status: stable
     verified_at: 2026-12-07
   - version: 26.7.4 (25G429)
@@ -26,6 +27,7 @@ supported_macos:
     dir: macos-26-tahoe
     audio: IOAudioHDA 1.0.8（AppleALC 禁用）
     wifi_kext: ForbiddenItlwm 0.8.0-alpha.1 (Tahoe)
+    bluetooth_kext: IntelBluetoothFirmware/IntelBTPatcher 2.5.4 (lshbluesky) + BlueToolFixup 2.7.2
     status: stable
     verified_at: 2026-12-20
 common_dir: common             # 不区分系统版本的 ACPI 与文档
@@ -35,4 +37,4 @@ boot_args: -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth
 csr_active_config: C%0a%00%00
 status: stable
 verified_at: 2026-12-20
-tags: [nvidia-nullmoth, intel-wifi, external-bt-dongle, hfs-data-disk, sequoia, tahoe, ioaudiohda]
+tags: [nvidia-nullmoth, intel-wifi, intel-bluetooth, hfs-data-disk, sequoia, tahoe, ioaudiohda]

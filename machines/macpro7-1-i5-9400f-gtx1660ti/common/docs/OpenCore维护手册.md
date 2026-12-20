@@ -10,11 +10,13 @@
 
 ## 0. 一句话现状
 
-OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。当前系统为 macOS 26.7.4 Tahoe：无线驱动为 `ForbiddenItlwm 0.8.0-alpha.1-Tahoe`（原生 Wi‑Fi 界面），主板模拟音频由 `IOAudioHDA 1.0.8` 驱动（AppleHDA 在 Tahoe 已移除，AppleALC 已禁用）。蓝牙已装好可用（细节见第 12 节）。
+OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。当前系统为 macOS 26.7.4 Tahoe：无线驱动为 `ForbiddenItlwm 0.8.0-alpha.1-Tahoe`（原生 Wi‑Fi 界面），主板模拟音频由 `IOAudioHDA 1.0.8` 驱动（AppleHDA 在 Tahoe 已移除，AppleALC 已禁用）；蓝牙由 lshbluesky 维护的 `IntelBluetoothFirmware / IntelBTPatcher 2.5.4` 驱动板载 Intel AX210（细节见第 12 节）。
 
 > ✅ **2026-12-20 重启验证通过**：系统升级到 macOS 26.7.4 (25G429) 后，将 EFI 内 `ForbiddenItlwm.kext` 替换为 `0.8.0-alpha.1-Tahoe`（bundle ID `com.retropineaple.ForbiddenItlwm`），Wi‑Fi 恢复并能正常连接网络。原 Sequoia 版 `0.7.0-beta.2` 在 macOS 26 上无法加载。详见 `shared/docs/forbidden-itlwm-tahoe.md`。
 
 > ✅ **2026-12-20 音频修复验证通过**：Tahoe 移除 `AppleHDA.kext` 后 AppleALC+layout-id 失效；安装 `IOAudioHDA 1.0.8` 并停用 AppleALC 后重启，`Line Out (Green)` 恢复为默认输出，主板后置绿色插孔外接音箱有声。详见 `shared/docs/ioaudiohda-tahoe.md`。
+>
+> ✅ **2026-12-20 蓝牙修复验证通过**：拔掉外置 CSR dongle 后，上游 `IntelBluetoothFirmware / IntelBTPatcher 2.4.0` 在 Tahoe 上无法识别 AX210，蓝牙开关几秒后自动关且 `bluetoothd` 反复崩溃。替换为 lshbluesky 2.5.4 并补齐 NVRAM `Delete` 后重启，板载 AX210 蓝牙可正常开启并扫描设备。详见 `shared/docs/intel-bluetooth-tahoe.md`。
 
 > ⚠️ 已知小毛病：`networksetup -getairportnetwork en0` 会报「未关联」，`system_profiler SPAirPortDataType` 里 Status 显示 `Network Service Inactive`，但接口实际是 `active`、有 IP、有默认路由，能正常上网，不用管它。
 
@@ -63,6 +65,9 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
     ├── ACPI / Drivers / Kexts / Resources / Tools
     └── Kexts
         ├── Lilu.kext              1.7.3（必须排第一）
+        ├── BlueToolFixup.kext     2.7.2
+        ├── IntelBTPatcher.kext    2.5.4（lshbluesky，Tahoe）
+        ├── IntelBluetoothFirmware.kext 2.5.4（lshbluesky，Tahoe）
         ├── AMFIPass.kext          1.4.1（MinKernel 20.0.0）
         ├── AppleALC.kext          1.9.9          ← 已禁用（Tahoe 无 AppleHDA，保留文件便于回滚）
         ├── RealtekRTL8111.kext    2.4.2
@@ -306,7 +311,7 @@ cp -R /Volumes/EFI/EFI /Volumes/1401/EFI-备份-$(date +%Y%m%d)
 3. disk1 里还留着一个 16.8 MB 的 MSR 分区，是 Windows 残留，不影响使用，别动它。
 4. ESP 只有 209.7 MB，现在用了约 42 MB，**不要往里放镜像、音乐这些东西**。
 5. OC 是 DEBUG 版，会写日志（见 5.6）。
-6. 蓝牙已经装好并跑通，细节见第 12 节。**别再把 NVRAM 里那两个蓝牙变量删掉**，删了 `bluetoothd` 会回到每 17 秒崩一次的循环。
+6. 蓝牙已经装好并跑通，细节见第 12 节。**别把 NVRAM 里那两个蓝牙变量删掉，也别把 Tahoe 的 Intel 蓝牙 kext 降回 2.4.0**，否则 `bluetoothd` 会回到每 17 秒崩一次的循环。
 7. 升级 macOS 前：备份 EFI → 更新 OC 到对应版本 → 更新 Lilu/WhateverGreen/VirtualSMC 等 → 再升级。升级失败用 U 盘的恢复环境（OC 界面里选 Recovery）回滚。
 8. 改完 config **一定**跑 `plutil -lint`，语法坏了就开不了机。
 
@@ -341,37 +346,51 @@ ls /Volumes/EFI/opencore-*.txt | tail -1 | xargs tail -50
 
 ---
 
-## 12. 蓝牙（Intel AX210 + 外置 CSR dongle）
+## 12. 蓝牙（板载 Intel AX210，macOS 26 Tahoe）
 
 ### 12.1 现状
 
-2026-12-06 23:20 实测：蓝牙可用。`bluetoothd` 自从开机（23:02:58）起连续运行没有再崩，6 分钟内扫到设备记录 2500+ 条，控制器 BD_ADDR 为 `00:1a:7d:da:71:0a`。
+2026-12-20 实测：升级到 macOS 26.7.4 后，拔掉外置 CSR8510 dongle，使用板载 Intel AX210 蓝牙（USB `8087:0032`）。更新 kext 与 NVRAM 配置后重启，系统设置里蓝牙开关保持开启，可正常扫描到附近设备，`bluetoothd` 不再崩溃。
 
-> 这串地址是 **CSR8510 芯片的出厂默认地址**，说明现在真正接活的是那个**外置 CSR dongle**（USB `0a12:0001`）。内置 Intel `8087:0032` 的三个 kext 也都加载着，但没抢到控制器。
+> 历史记录：2026-12-06（macOS 15 Sequoia 时期）曾用 `BlueToolFixup 2.7.2` + `IntelBTPatcher / IntelBluetoothFirmware 2.4.0`，当时实际接活的是外置 CSR8510 dongle（`0a12:0001`，BD_ADDR `00:1a:7d:da:71:0a`）。这套 2.4.0 驱动在 macOS 26 上不兼容，已不能用于 Tahoe 配置。
 
-### 12.2 必须的组件（缺一个都不行）
+### 12.2 必须的组件（Tahoe）
 
 | 位置 | 内容 | 作用 |
 | --- | --- | --- |
-| `Kexts/IntelBluetoothFirmware.kext`（2.4.0） | 给 Intel 蓝牙刷固件 | 只对内置 Intel 有效 |
-| `Kexts/IntelBTPatcher.kext`（2.4.0） | 打补丁让固件能被接受 | 同上 |
-| `Kexts/BlueToolFixup.kext`（2.7.2） | 绕过 Monterey 以后「必须 Broadcom 芯片」的校验 | **这条是关键，它同时也让 CSR dongle 能用** |
-| config `NVRAM → Add → 7C436110-AB2A-4BBB-A880-FE41995C9F82` | `bluetoothExternalDongleFailed = 00`（1 字节）、`bluetoothInternalControllerInfo = 0000000000000000…`（14 字节全 0） | 少了这两个，`bluetoothd` 会陷入每 17 秒崩溃重启的死循环 |
+| `Kexts/IntelBluetoothFirmware.kext`（2.5.4） | 给板载 Intel 蓝牙刷固件 | 用 [lshbluesky 分支](https://github.com/lshbluesky/IntelBluetoothFirmware/releases/tag/v2.5.4)，包含 Tahoe 兼容与 AX210 新固件 |
+| `Kexts/IntelBTPatcher.kext`（2.5.4） | 打补丁适配 Tahoe 的 USB/HCI 行为 | 同上（同一压缩包内） |
+| `Kexts/BlueToolFixup.kext`（2.7.2） | 绕过 Monterey 以后「必须 Broadcom 芯片」的校验 | 保留，继续生效 |
+| config `NVRAM → Add` | `bluetoothExternalDongleFailed = 00`（1 字节）、`bluetoothInternalControllerInfo = 14 个 0 字节` | 少了这两个，`bluetoothd` 会陷入每 17 秒崩溃重启的死循环 |
+| config `NVRAM → Delete` | 同上两个键名 | 每次启动先清掉上次残留的 `bluetoothExternalDongleFailed = 01` 失败标记 |
 
 `Kernel → Add` 里的顺序（前五条不要乱动）：Lilu → BlueToolFixup → IntelBTPatcher → IntelBluetoothFirmware → 其余。
 
-### 12.3 那两个 NVRAM 变量怎么加
+> 为什么必须用 2.5.4：OpenIntelWireless 上游 2.4.0 声明支持的最高内核只到 Sequoia（macOS 15）。Tahoe 上虽然 `kmutil showloaded` 能看到 kext 已加载，但兼容补丁不生效，日志会出现 `[bm3_usb] Can't obtain vendorID and productID`、`External Bluetooth dongle was not found -- setting chipset to default BCM_4350C2`、`Transport layer initialization failed`，系统只显示占位的 `BCM_4350C2 / Address NULL / State Off`，蓝牙打开几秒后自动关闭。
 
-用 ProperTree 打开 `/Volumes/EFI/EFI/OC/config.plist`，定位 `NVRAM → Add → 7C436110-AB2A-4BBB-A880-FE41995C9F82`，新增两个键：
+### 12.3 NVRAM 变量怎么配
+
+用 ProperTree 打开 `/Volumes/EFI/EFI/OC/config.plist`，GUID 为 `7C436110-AB2A-4BBB-A880-FE41995C9F82`：
+
+`NVRAM → Add`：
 
 | 键名 | 类型 | 值 |
 | --- | --- | --- |
 | `bluetoothExternalDongleFailed` | Data | `00` |
 | `bluetoothInternalControllerInfo` | Data | `0000000000000000000000000000`（14 个 0 字节） |
 
+`NVRAM → Delete` 数组中加入：
+
+- `bluetoothExternalDongleFailed`
+- `bluetoothInternalControllerInfo`
+
 存盘后一定要 `plutil -lint /Volumes/EFI/EFI/OC/config.plist`，通过再重启。
 
-### 12.4 出问题怎么查（按顺序看）
+### 12.4 一键安装与回滚
+
+脚本：`shared/scripts/install-intel-bluetooth-tahoe.sh`，会备份 EFI、替换两个 kext、补齐 NVRAM 配置。说明与手动步骤见 `shared/docs/intel-bluetooth-tahoe.md`。
+
+### 12.5 出问题怎么查（按顺序看）
 
 ```bash
 # 1. 服务是不是还在崩（重点看 ELAPSED 是否连续增长、崩溃报告时间是否停在开机前）
@@ -381,35 +400,32 @@ ls -t /Library/Logs/DiagnosticReports/ExcUserFault_bluetoothd-*.ips 2>/dev/null 
 # 2. 控制器有没有被接住（要看到 TransportConnected = Yes 和 BTAddress）
 ioreg -r -c IOBluetoothHCIController -w0 -l | grep -E "Transport|BTAddress"
 
-# 3. 三个 kext 是否都加载
-kmutil showloaded | grep -iE "BluetoothFirmware|BTPatcher|BlueToolFixup"
+# 3. 蓝牙 kext 是否加载且版本为 2.5.4
+kmutil showloaded | grep -iE "IntelBluetoothFirmware|IntelBTPatcher|BlueToolFixup"
 
-# 4. 是不是真的在扫描（有 Device found 就说明射频在工作）
+# 4. NVRAM 失败标记是否为 00
+nvram -p | grep -i bluetooth
+
+# 5. 是不是真的在扫描（有 Device found 就说明射频在工作）
 log show --last 5m --predicate 'process == "bluetoothd"' | grep "Device found" | tail -3
 ```
 
 判断口径：
 
 - 崩溃报告时间**停在开机之前**、`etime` 一直涨 → 服务稳定，问题不在驱动层
-- 出现 `EXC_GUARD / LIBSYSTEM / Application Triggered Fault`（`namespc 18 reason_code 0x2`）→ 十有八九是 12.2 表格里那两个 NVRAM 变量丢了
-- `ioreg` 有控制器但 `system_profiler SPBluetoothDataType` 是空的 → **这是本机的显示毛病，不代表不能用**，和 Wi‑Fi 那个 `SPAirPortDataType` 报 inactive 是同一类问题
+- 出现 `EXC_GUARD / LIBSYSTEM / Application Triggered Fault`（`namespc 18 reason_code 0x2`）或 `Transport layer initialization failed` → 优先检查 12.2 的 kext 版本和 NVRAM 配置
+- `system_profiler SPBluetoothDataType` 显示 `BCM_4350C2 / Address NULL` → 控制器没被正确接管，检查 `IntelBluetoothFirmware` 是否为 2.5.4、`bluetoothExternalDongleFailed` 是否为 `00`
+- 屏幕/`system_profiler` 显示有延迟时，以日志里的 `Device found` 和系统设置里能否扫描为准
 
-### 12.5 想换成内置 Intel 怎么办
-
-CSR dongle 是 USB 2.0、天线小，距离和稳定性一般。想用内置 AX210：
-
-1. **拔掉 CSR dongle**（不拔它永远抢在前面）
-2. 关机 → 冷启动
-3. 开机后按 12.4 复查，`BTAddress` 不再是 `00:1a:7d:da:71:0a` 就说明换成内置了
-
-内置不上来时，把 dongle 插回去就能立刻恢复现在的可用状态，不用改任何配置。
-
-### 12.6 组件下载地址（需要代理 `-x http://127.0.0.1:7890`）
+### 12.6 组件下载地址
 
 ```bash
-curl -L -x http://127.0.0.1:7890 -o /tmp/IntelBluetooth.zip \
-  https://github.com/OpenIntelWireless/IntelBluetoothFirmware/releases/download/v2.4.0/IntelBluetooth-v2.4.0.zip
-curl -L -x http://127.0.0.1:7890 -o /tmp/BrcmPatchRAM.zip \
+# IntelBluetoothFirmware / IntelBTPatcher 2.5.4（lshbluesky，Tahoe 兼容）
+curl -L -o IntelBluetooth-2.5.4-RELEASE.zip \
+  https://github.com/lshbluesky/IntelBluetoothFirmware/releases/download/v2.5.4/IntelBluetooth-2.5.4-RELEASE.zip
+
+# BlueToolFixup 2.7.2（acidanthera/BrcmPatchRAM）
+curl -L -o BrcmPatchRAM-2.7.2-RELEASE.zip \
   https://github.com/acidanthera/BrcmPatchRAM/releases/download/2.7.2/BrcmPatchRAM-2.7.2-RELEASE.zip
 ```
 
@@ -431,6 +447,7 @@ curl -L -x http://127.0.0.1:7890 -o /tmp/BrcmPatchRAM.zip \
 | 2026-12-20 | 系统升级到 macOS 26.7.4 (25G429) Tahoe；Wi‑Fi 失效，已通过脚本备份 EFI 并替换 `ForbiddenItlwm.kext` 为 `0.8.0-alpha.1-Tahoe`，重启后 Wi‑Fi 恢复；修复记录见 `shared/docs/forbidden-itlwm-tahoe.md` |
 | 2026-12-20 | Tahoe 移除 `AppleHDA.kext` 导致板载音频消失；安装 `IOAudioHDA 1.0.8`、停用 `AppleALC 1.9.9`，重启后主板后置插孔有声；修复记录见 `shared/docs/ioaudiohda-tahoe.md` |
 | 2026-12-20 | 仓库配置按 macOS 版本拆分：`macos-15-sequoia/`、`macos-26-tahoe/` 各放 config + kext 清单，`common/` 放共享 ACPI 与文档 |
+| 2026-12-20 | Tahoe 下板载 AX210 蓝牙失效（开关几秒自动关闭、`bluetoothd` 循环崩溃）；将 `IntelBluetoothFirmware / IntelBTPatcher` 从 2.4.0 升级到 lshbluesky 2.5.4，并在 `NVRAM → Delete` 增加两个蓝牙变量，重启后板载蓝牙恢复正常；修复记录见 `shared/docs/intel-bluetooth-tahoe.md` |
 
 ### 网络服务名被清掉时怎么重建
 
@@ -698,7 +715,7 @@ sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 
 > 开机 Wi‑Fi 自愈脚本（解决冷启动后搜不到 Wi‑Fi）：`shared/scripts/wifi-boot-fix.sh`、`install-wifi-boot-fix.sh`、`uninstall-wifi-boot-fix.sh`，完整用法见 `shared/docs/wifi-boot-fix.md`。
 >
-> macOS 26 Tahoe 专项修复脚本：`shared/scripts/install-forbidden-itlwm-tahoe.sh`（Wi‑Fi）和 `shared/scripts/install-ioaudiohda-tahoe.sh`（声卡），说明分别见 `shared/docs/forbidden-itlwm-tahoe.md`、`shared/docs/ioaudiohda-tahoe.md`。
+> macOS 26 Tahoe 专项修复脚本：`shared/scripts/install-forbidden-itlwm-tahoe.sh`（Wi‑Fi）、`shared/scripts/install-ioaudiohda-tahoe.sh`（声卡）和 `shared/scripts/install-intel-bluetooth-tahoe.sh`（蓝牙），说明分别见 `shared/docs/forbidden-itlwm-tahoe.md`、`shared/docs/ioaudiohda-tahoe.md`、`shared/docs/intel-bluetooth-tahoe.md`。
 
 ### 16.4 新增一台机器
 
@@ -733,4 +750,5 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-16 11:40 新增开机 Wi‑Fi 自愈脚本（`wifi-boot-fix`）：检测 + 修复、安装、卸载三个脚本入仓，说明见 `shared/docs/wifi-boot-fix.md`
 - 2026-12-20 09:20 新增 macOS 26 Tahoe Wi‑Fi 修复记录与 `install-forbidden-itlwm-tahoe.sh`，说明见 `shared/docs/forbidden-itlwm-tahoe.md`
 - 2026-12-20 09:58 新增 macOS 26 Tahoe 声卡修复脚本 `install-ioaudiohda-tahoe.sh`，说明见 `shared/docs/ioaudiohda-tahoe.md`
+- 2026-12-20 10:30 新增 macOS 26 Tahoe 蓝牙修复脚本 `install-intel-bluetooth-tahoe.sh`，说明见 `shared/docs/intel-bluetooth-tahoe.md`
 - 2026-12-20 10:05 配置按 macOS 版本拆分：`common/` 放公共 ACPI/文档，`macos-15-sequoia/` 与 `macos-26-tahoe/` 各自保存 config 与 kext 清单

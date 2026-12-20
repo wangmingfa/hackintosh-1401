@@ -6,13 +6,13 @@
 
 同一台机器在不同 macOS 版本上需要的配置不同，已按系统版本拆开：
 
-| 系统版本 | 配置目录 | 音频 | Wi‑Fi kext | 状态 / 验证 |
-|---|---|---|---|---|
-| macOS 15 Sequoia 15.8.3 (24H241) | [`macos-15-sequoia/`](macos-15-sequoia/) | AppleALC 1.9.9 + `layout-id=5` | ForbiddenItlwm 0.7.0-beta.2 (Sequoia) | 稳定，2026-12-07 验证 |
-| macOS 26 Tahoe 26.7.4 (25G429) | [`macos-26-tahoe/`](macos-26-tahoe/) | IOAudioHDA 1.0.8（AppleALC 禁用） | ForbiddenItlwm 0.8.0-alpha.1 (Tahoe) | 稳定，2026-12-20 验证 |
+| 系统版本 | 配置目录 | 音频 | Wi‑Fi kext | 蓝牙 | 状态 / 验证 |
+|---|---|---|---|---|---|
+| macOS 15 Sequoia 15.8.3 (24H241) | [`macos-15-sequoia/`](macos-15-sequoia/) | AppleALC 1.9.9 + `layout-id=5` | ForbiddenItlwm 0.7.0-beta.2 (Sequoia) | Intel 2.4.0 + 外置 CSR8510 dongle | 稳定，2026-12-07 验证 |
+| macOS 26 Tahoe 26.7.4 (25G429) | [`macos-26-tahoe/`](macos-26-tahoe/) | IOAudioHDA 1.0.8（AppleALC 禁用） | ForbiddenItlwm 0.8.0-alpha.1 (Tahoe) | Intel 2.5.4（lshbluesky，板载 AX210） | 稳定，2026-12-20 验证 |
 
 - 不区分系统版本的公共文件放在 [`common/`](common/)：`acpi/`（SSDT）和 `docs/OpenCore维护手册.md`。
-- **不要混用两个系统目录的 `config.plist` 或 kext 清单**。macOS 26 移除了 `AppleHDA`，AppleALC 在 Tahoe 上无法工作；macOS 15 则不需要 IOAudioHDA。
+- **不要混用两个系统目录的 `config.plist` 或 kext 清单**。macOS 26 移除了 `AppleHDA`，AppleALC 在 Tahoe 上无法工作；macOS 15 则不需要 IOAudioHDA。蓝牙同理：Tahoe 的板载 AX210 需要 lshbluesky 2.5.4，旧的 2.4.0 只能用于 Sequoia 配置。
 
 ## 硬件
 
@@ -26,7 +26,7 @@
 | 数据盘 | TOSHIBA DT01ACA100 1TB | HFS+，卷名 `Data`，`~/Downloads`、`~/Documents`、`~/Pictures`、`~/Movies`、`~/Music` 软链至此 |
 | 有线网卡 | Realtek RTL8111 | `RealtekRTL8111.kext` 2.4.2 |
 | 无线网卡 | Intel AX210（`8086:2725`） | 两个系统版本均用 `ForbiddenItlwm`，版本见上表 |
-| 蓝牙 | 板载 Intel `8087:0032` + 外置 CSR8510 A10 dongle | **实际接活的是外置 dongle**（USB `0a12:0001`） |
+| 蓝牙 | 板载 Intel AX210 蓝牙（USB `8087:0032`），可选外置 CSR8510 A10 dongle（`0a12:0001`） | macOS 26 已用 `IntelBluetoothFirmware/IntelBTPatcher 2.5.4`（lshbluesky）驱动板载 AX210，不需要插 dongle；macOS 15 配置仍按 2.4.0 + 外置 dongle 验证 |
 | 维护盘 | U 盘 MiniKing 32G，卷标 `1401` | 含完整 EFI + 维护手册，所有机器共用 |
 
 ## 当前软件（macOS 26 Tahoe）
@@ -48,7 +48,7 @@
 - **OC 在硬盘 ESP（`disk1s1`）**，卷标 `EFI`。Windows 的 EFI 已删除，避免抢启动项。
 - **`PickerMode=External` + `ScanPolicy=0` + `AllowSetDefault=true` + `Timeout=5` + `HideAuxiliary=false`**：直接进 OC 选择界面，能看到所有卷。
 - **双 `NO NAME` 已解决**：原是两个 FAT 卷（Fedora ESP、U 盘 BPB 卷标）没名字，已分别改名为 `FEDORA`、`1401`。
-- **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`，缺这两个键蓝牙会发现不了设备。
+- **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`；macOS 26 配置同时在 `NVRAM → Delete` 里清理这两个键，防止残留 `01` 失败标记。Tahoe 还需把 `IntelBluetoothFirmware`、`IntelBTPatcher` 换成 lshbluesky 2.5.4，否则 `bluetoothd` 会每 17 秒崩溃一次。
 - **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。macOS 15 用 `0.7.0-beta.2-Sequoia`，macOS 26 必须用 `0.8.0-alpha.1-Tahoe`，旧版在 Tahoe 上不会加载。
 - **音频按系统版本区分**：macOS 15 由 `AppleALC + layout-id=5` 驱动；macOS 26 已移除 `AppleHDA`，改用 `IOAudioHDA 1.0.8` 并停用 `AppleALC`，两者不能同时启用。
 - **kext 顺序不能乱**：见对应版本目录下的 `kexts/MANIFEST.md`，`Lilu` 必须第一，`VirtualSMC` 的传感器 kext 必须紧跟 `VirtualSMC`。
@@ -63,6 +63,7 @@
 6. **开机后 Wi‑Fi 开着但搜不到任何网络**：ForbiddenItlwm 0.7.0 时代冷启动初始化问题，手动关开一次 Wi‑Fi 即恢复；已提供开机自愈脚本兜底，安装/验证/卸载见 [`shared/docs/wifi-boot-fix.md`](../../shared/docs/wifi-boot-fix.md)。
 7. **macOS 26 Tahoe Wi‑Fi 修复**：升级到 26.7.4 后需把 EFI 里的 ForbiddenItlwm 换成 `0.8.0-alpha.1-Tahoe`，详见 [`shared/docs/forbidden-itlwm-tahoe.md`](../../shared/docs/forbidden-itlwm-tahoe.md)。
 8. **macOS 26 Tahoe 音频修复**：`AppleHDA.kext` 已被移除，改用 `IOAudioHDA 1.0.8` 恢复主板后置音频输出，详见 [`shared/docs/ioaudiohda-tahoe.md`](../../shared/docs/ioaudiohda-tahoe.md)。
+9. **macOS 26 Tahoe 蓝牙修复**：上游 `IntelBluetoothFirmware/IntelBTPatcher 2.4.0` 不支持 Tahoe，会导致蓝牙开关打开几秒后自动关闭、系统只显示 `BCM_4350C2 / Address NULL`。已替换为 lshbluesky 2.5.4 并补齐 NVRAM Delete 配置，详见 [`shared/docs/intel-bluetooth-tahoe.md`](../../shared/docs/intel-bluetooth-tahoe.md)。
 
 ## 从零恢复
 
