@@ -5,18 +5,34 @@ cpu: Intel Core i5-9400F (6C/6T, 2.9GHz)
 board: 技嘉 B365 HD3（LGA1151 / B365 芯片组）
 memory: 32GB
 gpu: NVIDIA GeForce GTX 1660 Ti 6GB (NullMoth)
-wifi: Intel AX210 (8086:2725) + ForbiddenItlwm 0.8.0-alpha.1 (Tahoe)
+wifi: Intel AX210 (8086:2725) + ForbiddenItlwm（按 macOS 版本选择构建）
 bluetooth: Intel 8087:0032 板载 + 外置 CSR8510 A10 dongle (0a12:0001)
 ethernet: Realtek RTL8111
 storage:
   system: WDC WDS120G2G0A-00JH30 120GB SSD (disk1s1 ESP + disk1s3 APFS)
   data: TOSHIBA DT01ACA100 1TB HFS+ 卷名 Data (disk4s2)
   maintenance_usb: MiniKing 32GB, 卷标 1401
-macos: 26.7.4 (25G429)
+macos: 26.7.4 (25G429)          # 当前安装并验证的系统
+supported_macos:
+  - version: 15.8.3 (24H241)
+    name: Sequoia
+    dir: macos-15-sequoia
+    audio: AppleALC 1.9.9 + layout-id=5
+    wifi_kext: ForbiddenItlwm 0.7.0-beta.2 (Sequoia)
+    status: stable
+    verified_at: 2026-12-07
+  - version: 26.7.4 (25G429)
+    name: Tahoe
+    dir: macos-26-tahoe
+    audio: IOAudioHDA 1.0.8（AppleALC 禁用）
+    wifi_kext: ForbiddenItlwm 0.8.0-alpha.1 (Tahoe)
+    status: stable
+    verified_at: 2026-12-20
+common_dir: common             # 不区分系统版本的 ACPI 与文档
 opencore: DBG-109-2026-10-21
 smbios_redacted: true
-boot_args: -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 gfxrst=4 nvrmsettle=10000
+boot_args: -v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 gfxrst=4 nvrmsettle=10000 nvfbhidpi=1
 csr_active_config: C%0a%00%00
 status: stable
 verified_at: 2026-12-20
-tags: [nvidia-nullmoth, intel-wifi, external-bt-dongle, hfs-data-disk, tahoe]
+tags: [nvidia-nullmoth, intel-wifi, external-bt-dongle, hfs-data-disk, sequoia, tahoe, ioaudiohda]

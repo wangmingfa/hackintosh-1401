@@ -16,7 +16,7 @@ jobs:
           python3 - <<'PY'
           import glob, plistlib, sys
           fail = False
-          for path in glob.glob("machines/*/config.plist"):
+          for path in sorted(glob.glob("machines/**/config.plist", recursive=True)):
               try:
                   with open(path, "rb") as f:
                       d = plistlib.load(f)

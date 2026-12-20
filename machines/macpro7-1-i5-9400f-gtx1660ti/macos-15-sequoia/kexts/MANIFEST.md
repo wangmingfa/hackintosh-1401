@@ -1,8 +1,8 @@
-# kext 清单（版本 + 下载地址，不含二进制）
+# kext 清单（macOS 15 Sequoia / 15.8.3）
 
-共 17 条（16 个启用 + 1 个禁用），**加载顺序不可随意调换**。顺序与 `config.plist → Kernel → Add` 的数组顺序一致。
+适用于 **macOS 15 Sequoia**（本机验证版本 15.8.3 / 24H241）。共 17 条（16 个启用 + 1 个禁用），**加载顺序不可随意调换**。顺序与同目录 `config.plist → Kernel → Add` 的数组顺序一致。
 
-## 加载顺序表
+> macOS 26 Tahoe 请改用 [`../macos-26-tahoe/kexts/MANIFEST.md`](../macos-26-tahoe/kexts/MANIFEST.md) 和对应 `config.plist`，两者不要混用。
 
 | # | kext | 版本 | 启用 | 来源 |
 |---|---|---|---|---|
@@ -22,11 +22,11 @@
 | 14 | WhateverGreen | 1.7.2 | ✅ | https://github.com/acidanthera/WhateverGreen/releases |
 | 15 | XHCI-unsupported | 0.9.2 | ✅ | 同上 USBToolBox kext 发布页 |
 | 16 | itlwm | 2.3.0 | ❌ 禁用 | https://github.com/OpenIntelWireless/itlwm/releases |
-| 17 | ForbiddenItlwm | 0.8.0-alpha.1 (Tahoe) | ✅ | https://github.com/retropineaple/ForbiddenItlwm/releases （包名 `ForbiddenItlwm-0.8.0-alpha.1-Tahoe.zip`；2026-12-20 升级 macOS 26.7.4 后替换） |
+| 17 | ForbiddenItlwm | 0.7.0-beta.2 (Sequoia) | ✅ | https://github.com/retropineaple/ForbiddenItlwm/releases （包名 `ForbiddenItlwm-0.7.0-beta.2-Sequoia.zip`） |
 
 > 注：`itlwm` 与 `ForbiddenItlwm` 互斥，**只能启用一个**。本机禁用 `itlwm`，用 `ForbiddenItlwm` 解决 Wi‑Fi 开关灰掉的问题。`itlwm` 虽然禁用，但它的 `Info.plist` 里有明文 Wi‑Fi 配置，所以不入库。
 >
-> 注意：`ForbiddenItlwm 0.8.0-alpha.1-Tahoe` 的 bundle ID 已改为 `com.retropineaple.ForbiddenItlwm`（旧版为 `org.forbiddenitlwm.ForbiddenItlwm`），OpenCore 的 `BundlePath` 仍是 `ForbiddenItlwm.kext`，无需改配置路径。macOS 26 Tahoe 不能使用旧的 0.7.0-beta.2 Sequoia 构建；安装脚本与说明见 `shared/docs/forbidden-itlwm-tahoe.md`。
+> macOS 15 仍有系统 `AppleHDA.kext`，主板声卡由 `AppleALC 1.9.9` + `DeviceProperties → layout-id=5` 驱动，**不需要** `IOAudioHDA.kext`。macOS 26 已移除 `AppleHDA`，不能沿用本清单的音频方案。
 
 ## 为什么按这个顺序
 

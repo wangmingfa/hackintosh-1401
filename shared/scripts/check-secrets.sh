@@ -14,31 +14,32 @@ ok()  { printf '✓ %s\n' "$*"; }
 say "仓库: $ROOT"
 say ""
 
-# 1. SMBIOS 必须已脱敏
+# 遍历所有版本的 config.plist（machines/<机器>/config.plist 或 machines/<机器>/<系统版本>/config.plist）
+CONFIG_LIST="$(find machines -type f -name config.plist 2>/dev/null | sort)"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   if plutil -lint "$f" >/dev/null 2>&1; then
     for k in SystemSerialNumber MLB SystemUUID; do
       v=$(plutil -extract "PlatformInfo.Generic.$k" raw -o - "$f" 2>/dev/null || true)
       case "$v" in
-        ""|REDACTED) ok "$(basename "$(dirname "$f")") $k 已脱敏" ;;
+        ""|REDACTED) ok "$f $k 已脱敏" ;;
         *) bad "$f 的 $k 仍是真实值: ${v:0:4}****" ;;
       esac
     done
     rom=$(plutil -p "$f" | awk '/"ROM" =>/{print; exit}')
     if [ -z "$rom" ]; then
-      say "（无 ROM 字段，跳过）"
+      say "（$f 无 ROM 字段，跳过）"
     elif printf '%s' "$rom" | grep -q 'bytes = 0x000000000000'; then
-      ok "ROM 已置零（6 字节）"
+      ok "$f ROM 已置零（6 字节）"
     else
-      bad "ROM 未置零: $rom"
+      bad "$f ROM 未置零: $rom"
     fi
   else
     bad "$f 不是合法 plist"
   fi
-done < <(ls machines/*/config.plist 2>/dev/null)
+done <<< "$CONFIG_LIST"
 
-if ! ls machines/*/config.plist >/dev/null 2>&1; then
+if [ -z "$CONFIG_LIST" ]; then
   say "（提示：还没有 config.plist，SMBIOS 脱敏检查暂无对象）"
 fi
 

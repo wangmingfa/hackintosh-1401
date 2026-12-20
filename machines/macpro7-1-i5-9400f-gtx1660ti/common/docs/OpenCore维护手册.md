@@ -1,16 +1,20 @@
 # 黑苹果 OpenCore 维护手册（本机专用）
 
-- 适用机器：i5-9400F / 伪装 MacPro7,1 / macOS 26.7.4 (25G429) Tahoe
+- 适用机器：i5-9400F / 伪装 MacPro7,1；支持 macOS 15.8.3 Sequoia 与 macOS 26.7.4 Tahoe，配置已按系统版本分目录
 - 最后更新：2026-12-20
 - 本文件放在 U 盘（卷标 `1401`）根目录，随时可改可复制
+
+> **选配置前先看系统版本**：macOS 15 用 `machines/macpro7-1-i5-9400f-gtx1660ti/macos-15-sequoia/config.plist`（AppleALC 启用），macOS 26 用 `.../macos-26-tahoe/config.plist`（AppleALC 禁用、IOAudioHDA 启用）。ACPI 与本文档放在 `.../common/` 共用。
 
 ---
 
 ## 0. 一句话现状
 
-OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。无线驱动为 `ForbiddenItlwm`（原生 Wi‑Fi 界面；macOS 26 使用 `0.8.0-alpha.1-Tahoe` 构建），对应的网络服务名已从 `Ethernet` 改为 `Wi‑Fi`。蓝牙已装好可用（细节见第 12 节）。
+OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。当前系统为 macOS 26.7.4 Tahoe：无线驱动为 `ForbiddenItlwm 0.8.0-alpha.1-Tahoe`（原生 Wi‑Fi 界面），主板模拟音频由 `IOAudioHDA 1.0.8` 驱动（AppleHDA 在 Tahoe 已移除，AppleALC 已禁用）。蓝牙已装好可用（细节见第 12 节）。
 
 > ✅ **2026-12-20 重启验证通过**：系统升级到 macOS 26.7.4 (25G429) 后，将 EFI 内 `ForbiddenItlwm.kext` 替换为 `0.8.0-alpha.1-Tahoe`（bundle ID `com.retropineaple.ForbiddenItlwm`），Wi‑Fi 恢复并能正常连接网络。原 Sequoia 版 `0.7.0-beta.2` 在 macOS 26 上无法加载。详见 `shared/docs/forbidden-itlwm-tahoe.md`。
+
+> ✅ **2026-12-20 音频修复验证通过**：Tahoe 移除 `AppleHDA.kext` 后 AppleALC+layout-id 失效；安装 `IOAudioHDA 1.0.8` 并停用 AppleALC 后重启，`Line Out (Green)` 恢复为默认输出，主板后置绿色插孔外接音箱有声。详见 `shared/docs/ioaudiohda-tahoe.md`。
 
 > ⚠️ 已知小毛病：`networksetup -getairportnetwork en0` 会报「未关联」，`system_profiler SPAirPortDataType` 里 Status 显示 `Network Service Inactive`，但接口实际是 `active`、有 IP、有默认路由，能正常上网，不用管它。
 
@@ -28,7 +32,7 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
 | 有线网卡 | Realtek RTL8111（`en1`，MAC b4:2e:99:94:b3:86），驱动 RealtekRTL8111 2.4.2 |
 | 无线网卡 | Intel AX210，PCI `8086:2725`；蓝牙部分 `8087:0032`（走 USB） |
 | 引导 | OpenCore 1.0.9 DEBUG（DBG-109-2026-10-21） |
-| boot-args | `-v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 gfxrst=4 nvrmsettle=10000` |
+| boot-args | `-v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0 gfxrst=4 nvrmsettle=10000 nvfbhidpi=1` |
 
 ---
 
@@ -52,7 +56,7 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
 ├── Boot
 │   └── BOOTx64.EFI          ← OpenCore 引导桩（53 KB），不能删
 └── OC
-    ├── config.plist                              ← 当前配置（ForbiddenItlwm 启用）
+    ├── config.plist                              ← 当前配置（Tahoe：ForbiddenItlwm + IOAudioHDA 启用）
     ├── config.plist.itlwm-working                ← 切回 itlwm 方案的完整配置（回滚用）
     ├── config.plist.before-1401-20261206-162054  ← 更早的历史版本
     ├── OpenCore.efi
@@ -60,7 +64,7 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
     └── Kexts
         ├── Lilu.kext              1.7.3（必须排第一）
         ├── AMFIPass.kext          1.4.1（MinKernel 20.0.0）
-        ├── AppleALC.kext          1.9.9
+        ├── AppleALC.kext          1.9.9          ← 已禁用（Tahoe 无 AppleHDA，保留文件便于回滚）
         ├── RealtekRTL8111.kext    2.4.2
         ├── RestrictEvents.kext    1.1.7
         ├── VirtualSMC.kext        1.3.9
@@ -71,7 +75,8 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
         ├── WhateverGreen.kext     1.7.2
         ├── XHCI-unsupported.kext
         ├── ForbiddenItlwm.kext    0.8.0-alpha.1-Tahoe  ← 当前启用（原生 Wi‑Fi，macOS 26）
-        └── itlwm.kext             2.3.0          ← 已禁用，留作回滚
+        ├── itlwm.kext             2.3.0          ← 已禁用，留作回滚
+        └── IOAudioHDA.kext        1.0.8          ← 当前启用（Tahoe 板载声卡驱动）
 ```
 
 ---
@@ -424,6 +429,8 @@ curl -L -x http://127.0.0.1:7890 -o /tmp/BrcmPatchRAM.zip \
 | 2026-12-06 23:20 | 冷启动验证：蓝牙可用（控制器为外置 CSR dongle，BD_ADDR `00:1a:7d:da:71:0a`），`bluetoothd` 稳定不崩 |
 | 2026-12-06 23:45 | Fedora 的 ESP（disk0s1）卷标由 `NO NAME` 改为 `FEDORA`；U 盘（disk3s1）的 FAT 卷标由 `NO NAME` 改为 `1401`，消除 Picker 里两个同名 `NO NAME` |
 | 2026-12-20 | 系统升级到 macOS 26.7.4 (25G429) Tahoe；Wi‑Fi 失效，已通过脚本备份 EFI 并替换 `ForbiddenItlwm.kext` 为 `0.8.0-alpha.1-Tahoe`，重启后 Wi‑Fi 恢复；修复记录见 `shared/docs/forbidden-itlwm-tahoe.md` |
+| 2026-12-20 | Tahoe 移除 `AppleHDA.kext` 导致板载音频消失；安装 `IOAudioHDA 1.0.8`、停用 `AppleALC 1.9.9`，重启后主板后置插孔有声；修复记录见 `shared/docs/ioaudiohda-tahoe.md` |
+| 2026-12-20 | 仓库配置按 macOS 版本拆分：`macos-15-sequoia/`、`macos-26-tahoe/` 各放 config + kext 清单，`common/` 放共享 ACPI 与文档 |
 
 ### 网络服务名被清掉时怎么重建
 
@@ -540,7 +547,7 @@ OC 的逻辑：先拿 NVRAM 里的 `efi-boot-device` 去匹配已有条目，**�
 
 ```bash
 mkdir -p /Volumes/Data/{Downloads,Documents,Pictures,Movies,Music,Projects,Installers}
-sudo chown -R wmf:staff /Volumes/Data
+sudo chown -R "$USER:staff" /Volumes/Data
 sudo diskutil enableOwnership /Volumes/Data   # 非启动的 HFS+ 卷有时会忽略所有权
 ```
 
@@ -646,33 +653,38 @@ U 盘是"能救命的备份"，仓库是"能讲清楚为什么这么配的档案
 
 ### 16.2 存放位置与结构约定
 
-仓库放在数据盘：`/Volumes/Data/Projects/hackintosh-1401`，**直接用真实路径访问**，家目录里不再留软链。483KB 的纯文本本来放系统盘也无所谓，但放在 Projects 下可以和代码仓库统一管理，将来体积涨起来（比如加截图）也不占系统盘。
+仓库放在数据盘的 `Projects` 目录下（即 `<数据盘>/Projects/hackintosh-1401`），**直接用真实路径访问**，家目录里不再留软链。483KB 的纯文本本来放系统盘也无所谓，但放在 Projects 下可以和代码仓库统一管理，将来体积涨起来（比如加截图）也不占系统盘。
 
-家目录有一个 `~/AGENTS.md`，写明「项目一律放 `/Volumes/Data/Projects`」，以及数据盘各目录的用途。新装机器或换人接手时先看它。
+家目录有一个 `~/AGENTS.md`，写明「项目一律放 `<数据盘>/Projects`」，以及数据盘各目录的用途。新装机器或换人接手时先看它。
 
 
 ```
 machines/<SMBIOS机型>-<CPU>-<显卡>/     一台机器一个目录
-  machine.yaml                          结构化元数据
-  README.md                             硬件表、现状、已知问题、恢复步骤
-  config.plist                          已脱敏的 OC 配置
-  acpi/                                 SSDT
-  kexts/MANIFEST.md                     kext 版本 + 下载地址（不放二进制）
-  docs/OpenCore维护手册.md               本文件
-shared/scripts/                          脱敏、自检、快照导出、软链校验
+  machine.yaml                          结构化元数据（含 supported_macos）
+  README.md                             硬件表、各系统版本选择、已知问题、恢复步骤
+  common/                               不区分系统版本的共享文件
+    acpi/                               SSDT
+    docs/OpenCore维护手册.md             本文件
+  macos-15-sequoia/                     macOS 15 专用配置
+    config.plist                        已脱敏的 OC 配置
+    kexts/MANIFEST.md                   kext 版本 + 下载地址（不放二进制）
+  macos-26-tahoe/                       macOS 26 专用配置
+    config.plist                        已脱敏的 OC 配置
+    kexts/MANIFEST.md                   kext 版本 + 下载地址（不放二进制）
+shared/scripts/                         脱敏、自检、快照导出、软链校验、Tahoe 修复脚本
 ```
 
-目录名规则：`macpro7-1-i5-9400f-gtx1660ti` 这种「SMBIOS 机型 + CPU + 显卡」。换硬件时**新建目录**，不要覆盖；同一台机器只是调参就原地改，靠 commit + tag 留版本。
+目录名规则：`macpro7-1-i5-9400f-gtx1660ti` 这种「SMBIOS 机型 + CPU + 显卡」。换硬件时**新建目录**，不要覆盖；同一台机器只是调参就在对应系统版本目录改，靠 commit + tag 留版本；跨系统版本公共的文件放 `common/`。
 
-### 16.3 四个脚本怎么用
+### 16.3 常用脚本怎么用
 
 ```bash
-cd /Volumes/Data/Projects/hackintosh-1401    # 数据盘真实路径，家目录没有软链
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
 
-# 1) 从 ESP 导出可公开快照：脱敏 config + 同步 ACPI + 打印 kext 版本
+# 1) 从 ESP 导出某个 macOS 版本的可公开快照：脱敏 config + 同步公共 ACPI + 打印 kext 版本
 sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 ./shared/scripts/export-machine-snapshot.sh \
-  machines/macpro7-1-i5-9400f-gtx1660ti /Volumes/EFI/EFI/OC
+  machines/macpro7-1-i5-9400f-gtx1660ti/macos-26-tahoe /Volumes/EFI/EFI/OC
 
 # 2) 单独脱敏某一个 config
 ./shared/scripts/scrub-config.sh /Volumes/EFI/EFI/OC/config.plist 输出.plist
@@ -685,14 +697,16 @@ sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 ```
 
 > 开机 Wi‑Fi 自愈脚本（解决冷启动后搜不到 Wi‑Fi）：`shared/scripts/wifi-boot-fix.sh`、`install-wifi-boot-fix.sh`、`uninstall-wifi-boot-fix.sh`，完整用法见 `shared/docs/wifi-boot-fix.md`。
+>
+> macOS 26 Tahoe 专项修复脚本：`shared/scripts/install-forbidden-itlwm-tahoe.sh`（Wi‑Fi）和 `shared/scripts/install-ioaudiohda-tahoe.sh`（声卡），说明分别见 `shared/docs/forbidden-itlwm-tahoe.md`、`shared/docs/ioaudiohda-tahoe.md`。
 
 ### 16.4 新增一台机器
 
 1. `cp shared/templates/machine.yaml machines/<新目录>/machine.yaml`，按实际硬件改
-2. 跑 `export-machine-snapshot.sh` 生成 config 和 acpi
-3. 手写 `README.md`（照着现有那台的结构）和 `kexts/MANIFEST.md`
+2. 建 `common/` 放 ACPI、文档；每个支持的系统版本建 `macos-<版本>-<代号>/`，跑 `export-machine-snapshot.sh machines/<新目录>/<系统版本目录> /Volumes/EFI/EFI/OC` 生成 config 并同步 ACPI
+3. 手写机器 `README.md` 和各版本目录下的 `kexts/MANIFEST.md`
 4. 在 `machines/INDEX.md` 加一行
-5. 提交后打 tag，如 `git tag -a <机型缩写>-2026.12.07 -m "稳定配置"` 再 `git push origin <tag>`
+5. 提交后打 tag，如 `git tag -a <机型缩写>-2026.12.20 -m "稳定配置"` 再 `git push origin <tag>`
 
 ### 16.5 脱敏红线（本次踩过）
 
@@ -714,6 +728,9 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-07 14:50 建立公开仓库 `wangmingfa/hackintosh-1401`，首提交 + tag `macpro71-2026.12.07`
 - 2026-12-07 15:05 修正 CI 误判 `kexts/MANIFEST.md` 为二进制
 - 2026-12-07 15:20 清除手册第 183 行明文热点与密码，重建仓库历史后重新推送
-- 2026-12-07 15:10 仓库迁移到 `/Volumes/Data/Projects/hackintosh-1401`（原 `~/`）
+- 2026-12-07 15:10 仓库迁移到数据盘 `Projects` 目录（原 `~/`）
 - 2026-12-07 15:35 删除 `~/hackintosh-1401` 软链，统一走真实路径；家目录新增 `AGENTS.md`（项目目录约定 + 数据盘各文件夹用途）
 - 2026-12-16 11:40 新增开机 Wi‑Fi 自愈脚本（`wifi-boot-fix`）：检测 + 修复、安装、卸载三个脚本入仓，说明见 `shared/docs/wifi-boot-fix.md`
+- 2026-12-20 09:20 新增 macOS 26 Tahoe Wi‑Fi 修复记录与 `install-forbidden-itlwm-tahoe.sh`，说明见 `shared/docs/forbidden-itlwm-tahoe.md`
+- 2026-12-20 09:58 新增 macOS 26 Tahoe 声卡修复脚本 `install-ioaudiohda-tahoe.sh`，说明见 `shared/docs/ioaudiohda-tahoe.md`
+- 2026-12-20 10:05 配置按 macOS 版本拆分：`common/` 放公共 ACPI/文档，`macos-15-sequoia/` 与 `macos-26-tahoe/` 各自保存 config 与 kext 清单
