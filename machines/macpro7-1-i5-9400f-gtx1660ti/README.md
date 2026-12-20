@@ -49,6 +49,7 @@
 - **`PickerMode=External` + `ScanPolicy=0` + `AllowSetDefault=true` + `Timeout=5` + `HideAuxiliary=false`**：直接进 OC 选择界面，能看到所有卷。
 - **引导主题**：OpenCanopy 使用 `Blackosx\BsxDarkFenceBlue1`（`PickerVariant=Blackosx\BsxDarkFenceBlue1`，`PickerAttributes=17`），Windows/macOS/Recovery/工具图标区分明显；安装与回滚见 [`shared/docs/opencore-theme.md`](../../shared/docs/opencore-theme.md)。
 - **双 `NO NAME` 已解决**：原是两个 FAT 卷（Fedora ESP、U 盘 BPB 卷标）没名字，已分别改名为 `FEDORA`、`1401`。
+- **OpenCore 自身通用条目已隐藏**：`disk1s1`（`EFI` 卷）的 `EFI/Boot/` 下有 `.contentVisibility = Disabled` 和 `.contentFlavour = OpenCore`，否则 OpenCore 0.8.8+ 会把 `BOOTx64.EFI` 当成外部通用项显示成 `NO NAME`；检查/修复用 [`shared/scripts/fix-opencore-picker-ghost.sh`](../../shared/scripts/fix-opencore-picker-ghost.sh)，说明见 [`shared/docs/opencore-picker-ghost.md`](../../shared/docs/opencore-picker-ghost.md)。
 - **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`；macOS 26 配置同时在 `NVRAM → Delete` 里清理这两个键，防止残留 `01` 失败标记。Tahoe 还需把 `IntelBluetoothFirmware`、`IntelBTPatcher` 换成 lshbluesky 2.5.4，否则 `bluetoothd` 会每 17 秒崩溃一次。
 - **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。macOS 15 用 `0.7.0-beta.2-Sequoia`，macOS 26 必须用 `0.8.0-alpha.1-Tahoe`，旧版在 Tahoe 上不会加载。
 - **音频按系统版本区分**：macOS 15 由 `AppleALC + layout-id=5` 驱动；macOS 26 已移除 `AppleHDA`，改用 `IOAudioHDA 1.0.8` 并停用 `AppleALC`，两者不能同时启用。
@@ -65,6 +66,7 @@
 7. **macOS 26 Tahoe Wi‑Fi 修复**：升级到 26.7.4 后需把 EFI 里的 ForbiddenItlwm 换成 `0.8.0-alpha.1-Tahoe`，详见 [`shared/docs/forbidden-itlwm-tahoe.md`](../../shared/docs/forbidden-itlwm-tahoe.md)。
 8. **macOS 26 Tahoe 音频修复**：`AppleHDA.kext` 已被移除，改用 `IOAudioHDA 1.0.8` 恢复主板后置音频输出，详见 [`shared/docs/ioaudiohda-tahoe.md`](../../shared/docs/ioaudiohda-tahoe.md)。
 9. **macOS 26 Tahoe 蓝牙修复**：上游 `IntelBluetoothFirmware/IntelBTPatcher 2.4.0` 不支持 Tahoe，会导致蓝牙开关打开几秒后自动关闭、系统只显示 `BCM_4350C2 / Address NULL`。已替换为 lshbluesky 2.5.4 并补齐 NVRAM Delete 配置，详见 [`shared/docs/intel-bluetooth-tahoe.md`](../../shared/docs/intel-bluetooth-tahoe.md)。
+10. **OpenCore 菜单多出 `NO NAME` / `EFI` 无效项**：OpenCore 0.8.8+ 的 `EFI/Boot/` 需要隐藏文件 `.contentVisibility`（`Disabled`）和 `.contentFlavour`（`OpenCore`）；缺失时会把自身 `BOOTx64.EFI` 扫成通用条目。用 `shared/scripts/fix-opencore-picker-ghost.sh` 检查/补齐，详见 [`shared/docs/opencore-picker-ghost.md`](../../shared/docs/opencore-picker-ghost.md)。
 
 ## 从零恢复
 

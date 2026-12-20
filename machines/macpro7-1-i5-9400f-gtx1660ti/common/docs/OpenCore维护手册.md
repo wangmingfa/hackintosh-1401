@@ -56,7 +56,9 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
 ```
 /Volumes/EFI/EFI
 ├── Boot
-│   └── BOOTx64.EFI          ← OpenCore 引导桩（53 KB），不能删
+│   ├── BOOTx64.EFI          ← OpenCore 引导桩（53 KB），不能删
+│   ├── .contentVisibility   ← 隐藏文件，内容 Disabled，隐藏 OC 自身的通用引导项
+│   └── .contentFlavour      ← 隐藏文件，内容 OpenCore
 └── OC
     ├── config.plist                              ← 当前配置（Tahoe：ForbiddenItlwm + IOAudioHDA 启用）
     ├── config.plist.itlwm-working                ← 切回 itlwm 方案的完整配置（回滚用）
@@ -513,6 +515,42 @@ OC 的逻辑：先拿 NVRAM 里的 `efi-boot-device` 去匹配已有条目，**�
 - `Misc → Boot → HideAuxiliary = true`：隐藏 Recovery / Tools / Reset NVRAM 等辅助条目，进 Picker 按**空格**才显示
 - 不用的 Linux / Windows 分区删掉，对应条目也会消失
 
+### 14.5 多出 `NO NAME` / `EFI` 无效项：缺 `.contentVisibility`
+
+**2026-12-20 本机遇到并已修复**：OpenCore 菜单在 Windows 和 MacOS 之间多出一个 `NO NAME` 通用硬盘图标。根因不是 Windows ESP 的 `bootx64.efi`，而是 OpenCore 所在 ESP（`disk1s1`）的 `EFI/Boot/` 里缺少 OpenCore 0.8.8+ 发行版自带的隐藏文件：
+
+- `EFI/Boot/.contentVisibility`：内容 `Disabled`，隐藏 OpenCore 自己的 `BOOTx64.EFI` 生成的通用引导项；
+- `EFI/Boot/.contentFlavour`：内容 `OpenCore`。
+
+当时 `EFI/OC/` 里已有这两个隐藏文件，但 `EFI/Boot/` 里没有，导致 `BOOTx64.EFI` 被当成外部通用条目显示为 `NO NAME`。补上 `EFI/Boot/.contentVisibility`（`Disabled`）后重启，`NO NAME` 消失，Windows 条目正常。
+
+检查和修复：
+
+```bash
+cd /path/to/hackintosh-1401    # 换成你本机的仓库路径
+sudo ./shared/scripts/fix-opencore-picker-ghost.sh --check   # 只检查
+sudo ./shared/scripts/fix-opencore-picker-ghost.sh           # 自动备份并补齐
+```
+
+手动检查：
+
+```bash
+sudo diskutil mount disk1s1
+ls -la /Volumes/EFI/EFI/Boot
+xxd /Volumes/EFI/EFI/Boot/.contentVisibility   # 期望 8 字节 Disabled
+```
+
+手动修复：
+
+```bash
+printf 'Disabled' | sudo tee /Volumes/EFI/EFI/Boot/.contentVisibility >/dev/null
+printf 'OpenCore' | sudo tee /Volumes/EFI/EFI/Boot/.contentFlavour >/dev/null
+sync
+sudo diskutil unmount disk1s1
+```
+
+注意：`EFI/Boot/BOOTx64.EFI` 是 OpenCore 引导桩，**不要删**；`.contentVisibility = Disabled` 只隐藏 Picker 条目，不影响 BIOS 正常从它启动 OpenCore。完整说明见 `shared/docs/opencore-picker-ghost.md`。
+
 ## 15. 存储方案：1TB 机械盘做数据盘（2026-12-07）
 
 ### 15.1 为什么这么做
@@ -718,6 +756,8 @@ sudo diskutil mount disk1s1          # ESP 挂载要管理员权限
 > macOS 26 Tahoe 专项修复脚本：`shared/scripts/install-forbidden-itlwm-tahoe.sh`（Wi‑Fi）、`shared/scripts/install-ioaudiohda-tahoe.sh`（声卡）和 `shared/scripts/install-intel-bluetooth-tahoe.sh`（蓝牙），说明分别见 `shared/docs/forbidden-itlwm-tahoe.md`、`shared/docs/ioaudiohda-tahoe.md`、`shared/docs/intel-bluetooth-tahoe.md`。
 >
 > OpenCanopy 引导主题切换脚本：`shared/scripts/install-opencore-theme.sh`（默认 `Blackosx\BsxDarkFenceBlue1`），说明见 `shared/docs/opencore-theme.md`。两份 `config.plist` 的 `Misc → Boot → PickerVariant` 已指向该主题，`PickerAttributes=17`。
+>
+> OpenCore 启动菜单 `NO NAME` / `EFI` 无效项修复脚本：`shared/scripts/fix-opencore-picker-ghost.sh`（检查/补齐 `EFI/Boot/.contentVisibility` 与 `.contentFlavour`），说明见 `shared/docs/opencore-picker-ghost.md`；支持 `--check` 只检查。
 
 ### 16.4 新增一台机器
 
@@ -755,3 +795,4 @@ git status && git commit -m "回滚到 <tag>"
 - 2026-12-20 10:30 新增 macOS 26 Tahoe 蓝牙修复脚本 `install-intel-bluetooth-tahoe.sh`，说明见 `shared/docs/intel-bluetooth-tahoe.md`
 - 2026-12-20 10:05 配置按 macOS 版本拆分：`common/` 放公共 ACPI/文档，`macos-15-sequoia/` 与 `macos-26-tahoe/` 各自保存 config 与 kext 清单
 - 2026-12-20 OpenCanopy 主题改用 `Blackosx\BsxDarkFenceBlue1`，新增 `install-opencore-theme.sh` 与 `shared/docs/opencore-theme.md`
+- 2026-12-20 20:52 新增 OpenCore 启动菜单 `NO NAME` / `EFI` 无效项修复：补齐 `EFI/Boot/.contentVisibility`（`Disabled`）与 `.contentFlavour`，新增 `fix-opencore-picker-ghost.sh` 与 `shared/docs/opencore-picker-ghost.md`，并更新第 3、14.5、16.3 节
