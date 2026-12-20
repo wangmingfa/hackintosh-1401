@@ -53,6 +53,7 @@ sudo BACKUP_ROOT="$HOME/EFI-backups" EFI_DEV=diskXsY \
 
 - `THEME_VENDOR` / `THEME_NAME`：换成其他 OpenCanopy 主题时指定厂商和主题目录名。
 - `THEME_URL` / `THEME_SHA256`：替换为其他主题的固定归档地址和校验值。
+- `THEME_TARBALL`：使用已下载的主题压缩包，不再联网下载，但仍会校验 SHA-256。
 - `THEME_DIR`：直接指定已解压的主题目录，不再联网下载。
 - `EFI_ROOT`：已挂载的 EFI 路径，默认 `/Volumes/EFI`。
 

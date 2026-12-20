@@ -6,6 +6,7 @@
 #   THEME_NAME    主题名称目录（默认: BsxDarkFenceBlue1）
 #   THEME_URL     主题源码压缩包地址（默认固定到已验证提交）
 #   THEME_SHA256  压缩包 SHA-256（默认固定值；改为空字符串可跳过校验）
+#   THEME_TARBALL 已下载的主题压缩包路径（设置后不再联网下载，仍需校验 SHA-256）
 #   THEME_DIR     已解压的主题目录（设置后不再下载，需指向包含 .icns 的目录）
 #   BACKUP_ROOT   原 EFI 备份根目录（默认: ~/EFI-backups）
 #   EFI_DEV       EFI 分区标识，如 diskXsY（默认自动检测启动盘的 EFI 分区）
@@ -42,13 +43,22 @@ if [ -n "${THEME_DIR:-}" ]; then
   fi
   SRC_THEME="$THEME_DIR"
 else
-  TARBALL="$STAGE/theme.tar.gz"
-  echo "下载主题：$THEME_URL"
-  curl -fLsS --max-time 120 "$THEME_URL" -o "$TARBALL"
+  if [ -n "${THEME_TARBALL:-}" ]; then
+    if [ ! -f "$THEME_TARBALL" ]; then
+      echo "找不到主题压缩包：$THEME_TARBALL"
+      exit 1
+    fi
+    TARBALL="$THEME_TARBALL"
+    echo "使用本地主题压缩包：$TARBALL"
+  else
+    TARBALL="$STAGE/theme.tar.gz"
+    echo "下载主题：$THEME_URL"
+    curl -fLsS --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 180 "$THEME_URL" -o "$TARBALL"
+  fi
   if [ -n "$THEME_SHA256" ]; then
     ACTUAL_SHA256="$(shasum -a 256 "$TARBALL" | awk '{print $1}')"
     if [ "$ACTUAL_SHA256" != "$THEME_SHA256" ]; then
-      echo "主题压缩包校验失败：期望 $THEME_SHA256，实际 $ACTUAL_SHA256"
+      echo "主题压缩包校验失败：期望 ${THEME_SHA256}，实际 $ACTUAL_SHA256"
       exit 1
     fi
     echo "主题压缩包校验通过：$ACTUAL_SHA256"
@@ -61,7 +71,7 @@ else
     exit 1
   fi
 fi
-echo "待安装主题：$PICKER_VARIANT（$SRC_THEME）"
+echo "待安装主题：${PICKER_VARIANT}（${SRC_THEME}）"
 
 # 2. 校验主题图标完整性
 REQUIRED_ICONS="Apple.icns AppleRecv.icns Background.icns Cursor.icns HardDrive.icns Left.icns Right.icns Selected.icns Selector.icns ShutDown.icns Restart.icns Tool.icns Windows.icns"
@@ -94,7 +104,7 @@ fi
 
 CFG="$EFI_ROOT/EFI/OC/config.plist"
 if [ ! -f "$CFG" ]; then
-  echo "未找到 $CFG，请确认 EFI 分区"
+  echo "未找到 ${CFG}，请确认 EFI 分区"
   exit 1
 fi
 
@@ -138,7 +148,7 @@ with open(cfg_path, 'wb') as f:
 PY
 
 plutil -lint "$CFG" >/dev/null
-echo "已更新 $CFG：PickerVariant=$PICKER_VARIANT"
+echo "已更新 ${CFG}：PickerVariant=$PICKER_VARIANT"
 echo "主题文件数：$(find "$THEME_TARGET" -maxdepth 1 -type f | wc -l | tr -d ' ')"
 echo "备份目录：$BK"
 echo "重启后即可看到新主题；如需恢复，把备份目录里的 EFI 覆盖回 $EFI_ROOT/EFI 即可。"
