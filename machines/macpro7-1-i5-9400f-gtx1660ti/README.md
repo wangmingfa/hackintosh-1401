@@ -13,7 +13,7 @@
 | 系统盘 | WDC WDS120G2G0A 120G SSD | `disk1s1` 为 ESP（卷标 `EFI`，装 OC），`disk1s3` 为 macOS APFS 容器 |
 | 数据盘 | TOSHIBA DT01ACA100 1TB | HFS+，卷名 `Data`，`~/Downloads`、`~/Documents`、`~/Pictures`、`~/Movies`、`~/Music` 软链至此 |
 | 有线网卡 | Realtek RTL8111 | `RealtekRTL8111.kext` 2.4.2 |
-| 无线网卡 | Intel AX210（`8086:2725`） | 用 `ForbiddenItlwm` 0.7.0，原生驱动 Wi‑Fi 开关正常 |
+| 无线网卡 | Intel AX210（`8086:2725`） | 用 `ForbiddenItlwm` 0.8.0-alpha.1（Tahoe 构建），原生驱动 Wi‑Fi 开关正常 |
 | 蓝牙 | 板载 Intel `8087:0032` + 外置 CSR8510 A10 dongle | **实际接活的是外置 dongle**（USB `0a12:0001`） |
 | 维护盘 | U 盘 MiniKing 32G，卷标 `1401` | 含完整 EFI + 维护手册，所有机器共用 |
 
@@ -21,7 +21,7 @@
 
 | 项 | 值 |
 |---|---|
-| macOS | 15.8.3（24H241）Sequoia |
+| macOS | 26.7.4（25G429）Tahoe |
 | OpenCore | DBG-109-2026-10-21（调试版） |
 | SMBIOS | MacPro7,1（伪装，序列号已脱敏） |
 | SIP / AMFI | `csr-active-config = C%0a%00%00`，AMFI 由 `AMFIPass` + boot-args 放开 |
@@ -37,7 +37,7 @@
 - **`PickerMode=External` + `ScanPolicy=0` + `AllowSetDefault=true` + `Timeout=5` + `HideAuxiliary=false`**：直接进 OC 选择界面，能看到所有卷。
 - **双 `NO NAME` 已解决**：原是两个 FAT 卷（Fedora ESP、U 盘 BPB 卷标）没名字，已分别改名为 `FEDORA`、`1401`。
 - **蓝牙走 NVRAM 注入**：`bluetoothExternalDongleFailed = <00>`、`bluetoothInternalControllerInfo = <14 字节全 0>`，缺这两个键蓝牙会发现不了设备。
-- **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。
+- **`itlwm` 保持 `Enabled=false`**，只用 `ForbiddenItlwm`；两者不能同时开。macOS 26 必须使用 `ForbiddenItlwm 0.8.0-alpha.1-Tahoe`（bundle ID `com.retropineaple.ForbiddenItlwm`），旧的 0.7.0-beta.2 Sequoia 构建在 Tahoe 上不会加载。
 - **kext 顺序不能乱**：见 `kexts/MANIFEST.md`，`Lilu` 必须第一，`VirtualSMC` 的传感器 kext 必须紧跟 `VirtualSMC`。
 
 ## 已知问题
@@ -47,13 +47,14 @@
 3. **标准目录（`~/Downloads` 等）改名必须 sudo**：即使给 App 开了"完全磁盘访问权限"也会 `Permission denied`，这是 macOS 对这几个目录的系统级保护，Finder 右键也不会出现重命名项。
 4. **机械盘抹掉时被 `mds` 占用**报 `-69888`：先在磁盘工具里退出/关闭 Spotlight 索引再抹；NTFS 由 FSKit 挂载时 `mdutil -i off` 会报 `-400`，属正常现象。
 5. **`diskutil mount disk1s1` 无 sudo 会失败**：ESP 挂载需要管理员权限。
-6. **开机后 Wi‑Fi 开着但搜不到任何网络**：ForbiddenItlwm 0.7.0 冷启动初始化问题，手动关开一次 Wi‑Fi 即恢复。已提供开机自愈脚本兜底，安装/验证/卸载见 [`shared/docs/wifi-boot-fix.md`](../../shared/docs/wifi-boot-fix.md)。
+6. **开机后 Wi‑Fi 开着但搜不到任何网络**：ForbiddenItlwm 0.7.0 时代冷启动初始化问题，手动关开一次 Wi‑Fi 即恢复；已提供开机自愈脚本兜底，安装/验证/卸载见 [`shared/docs/wifi-boot-fix.md`](../../shared/docs/wifi-boot-fix.md)。
+7. **macOS 26 Tahoe Wi‑Fi 修复**：升级到 26.7.4 后需把 EFI 里的 ForbiddenItlwm 换成 `0.8.0-alpha.1-Tahoe`，详见 [`shared/docs/forbidden-itlwm-tahoe.md`](../../shared/docs/forbidden-itlwm-tahoe.md)。
 
 ## 从零恢复
 
 1. 取一张 32G 以上 U 盘，格式化 FAT32，卷标 `1401`
 2. 从本仓库 `config.plist` 起手，用 GenSMBIOS 生成自己的 MacPro7,1 序列号
-3. 按 `kexts/MANIFEST.md` 下载 16 个启用的 kext（禁用的 `itlwm` 可以不装），按给定顺序放入 `EFI/OC/Kexts/`
+3. 按 `kexts/MANIFEST.md` 下载 16 个启用的 kext（禁用的 `itlwm` 可以不装）；macOS 26 的 ForbiddenItlwm 必须用 `0.8.0-alpha.1-Tahoe` 版，按给定顺序放入 `EFI/OC/Kexts/`
 4. 复制 `acpi/` 到 `EFI/OC/ACPI/`，在 config 的 `ACPI → Add` 里逐条启用
 5. 把 `EFI/` 整个拷到 U 盘，`diskutil mount` 目标机 ESP 后替换 `EFI/OC`
 6. 首次启动加 `-v` 看卡在哪，对照 `docs/OpenCore维护手册.md` 排错

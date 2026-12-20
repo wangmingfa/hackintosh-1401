@@ -1,16 +1,16 @@
 # 黑苹果 OpenCore 维护手册（本机专用）
 
-- 适用机器：i5-9400F / 伪装 MacPro7,1 / macOS 15.8.3 (24H241)
-- 最后更新：2026-12-06
+- 适用机器：i5-9400F / 伪装 MacPro7,1 / macOS 26.7.4 (25G429) Tahoe
+- 最后更新：2026-12-20
 - 本文件放在 U 盘（卷标 `1401`）根目录，随时可改可复制
 
 ---
 
 ## 0. 一句话现状
 
-OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。无线驱动为 `ForbiddenItlwm`（原生 Wi‑Fi 界面），对应的网络服务名已从 `Ethernet` 改为 `Wi‑Fi`。蓝牙已装好可用（细节见第 12 节）。
+OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 盘里那份完整保留，作为救援盘。无线驱动为 `ForbiddenItlwm`（原生 Wi‑Fi 界面；macOS 26 使用 `0.8.0-alpha.1-Tahoe` 构建），对应的网络服务名已从 `Ethernet` 改为 `Wi‑Fi`。蓝牙已装好可用（细节见第 12 节）。
 
-> ✅ **2026-12-06 22:10 重启验证通过**：拔掉 U 盘后从硬盘 ESP 正常引导进系统；`ForbiddenItlwm 0.7.0` 加载成功，系统里出现原生 `Wi‑Fi` / en0 硬件端口，自动连上 192.168.3.x 网段（网关 192.168.3.1），上网正常。
+> ✅ **2026-12-20 重启验证通过**：系统升级到 macOS 26.7.4 (25G429) 后，将 EFI 内 `ForbiddenItlwm.kext` 替换为 `0.8.0-alpha.1-Tahoe`（bundle ID `com.retropineaple.ForbiddenItlwm`），Wi‑Fi 恢复并能正常连接网络。原 Sequoia 版 `0.7.0-beta.2` 在 macOS 26 上无法加载。详见 `shared/docs/forbidden-itlwm-tahoe.md`。
 
 > ⚠️ 已知小毛病：`networksetup -getairportnetwork en0` 会报「未关联」，`system_profiler SPAirPortDataType` 里 Status 显示 `Network Service Inactive`，但接口实际是 `active`、有 IP、有默认路由，能正常上网，不用管它。
 
@@ -24,7 +24,7 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
 | 内存 | 32 GB |
 | 显卡 | NVIDIA GTX 1660 Ti 6 GB，NullMoth 驱动（NVRM / NVAccel / NVRMFB），Metal 3 可用，分辨率 1920x1080 |
 | 机型伪装 | MacPro7,1 |
-| 系统 | macOS 15.8.3，Build 24H241 |
+| 系统 | macOS 26.7.4，Build 25G429（Tahoe） |
 | 有线网卡 | Realtek RTL8111（`en1`，MAC b4:2e:99:94:b3:86），驱动 RealtekRTL8111 2.4.2 |
 | 无线网卡 | Intel AX210，PCI `8086:2725`；蓝牙部分 `8087:0032`（走 USB） |
 | 引导 | OpenCore 1.0.9 DEBUG（DBG-109-2026-10-21） |
@@ -70,7 +70,7 @@ OpenCore 已经从 U 盘迁移到**硬盘 ESP（disk1s1，卷标 `EFI`）**，U 
         ├── UTBDefault.kext        （USB 端口映射）
         ├── WhateverGreen.kext     1.7.2
         ├── XHCI-unsupported.kext
-        ├── ForbiddenItlwm.kext    0.7.0-beta.2  ← 当前启用（原生 Wi‑Fi）
+        ├── ForbiddenItlwm.kext    0.8.0-alpha.1-Tahoe  ← 当前启用（原生 Wi‑Fi，macOS 26）
         └── itlwm.kext             2.3.0          ← 已禁用，留作回滚
 ```
 
@@ -232,7 +232,7 @@ sudo rm -f /Volumes/EFI/opencore-*.txt
 | 进了系统但没有 Wi‑Fi 图标、开关灰 | ForbiddenItlwm 没加载成功 | 看 `kextstat \| grep -i forbidden`；没有就回滚 config |
 | Wi‑Fi 有但连不上、没有网 | 没连热点 / 代理设置丢失 | 重新连热点；检查系统代理 |
 | 完全开不了机，BIOS 里没启动项 | ESP 里的 OC 损坏 | 用 U 盘启动后覆盖 EFI，或用 Fedora / PE 访问 ESP |
-| macOS 更新后失效 | OC/kext 版本不匹配 | 用 U 盘安装器回滚，再升级 OC |
+| macOS 更新后失效 | OC/kext 版本不匹配 | 用 U 盘安装器回滚，再升级 OC；macOS 26 需使用 `ForbiddenItlwm-0.8.0-alpha.1-Tahoe`（见 `shared/docs/forbidden-itlwm-tahoe.md`） |
 
 ### 7.2 最常用的一招：从 U 盘回灌
 
@@ -423,6 +423,7 @@ curl -L -x http://127.0.0.1:7890 -o /tmp/BrcmPatchRAM.zip \
 | 2026-12-06 22:48 | NVRAM 增加 `bluetoothExternalDongleFailed`、`bluetoothInternalControllerInfo`，止住 `bluetoothd` 的崩溃循环 |
 | 2026-12-06 23:20 | 冷启动验证：蓝牙可用（控制器为外置 CSR dongle，BD_ADDR `00:1a:7d:da:71:0a`），`bluetoothd` 稳定不崩 |
 | 2026-12-06 23:45 | Fedora 的 ESP（disk0s1）卷标由 `NO NAME` 改为 `FEDORA`；U 盘（disk3s1）的 FAT 卷标由 `NO NAME` 改为 `1401`，消除 Picker 里两个同名 `NO NAME` |
+| 2026-12-20 | 系统升级到 macOS 26.7.4 (25G429) Tahoe；Wi‑Fi 失效，已通过脚本备份 EFI 并替换 `ForbiddenItlwm.kext` 为 `0.8.0-alpha.1-Tahoe`，重启后 Wi‑Fi 恢复；修复记录见 `shared/docs/forbidden-itlwm-tahoe.md` |
 
 ### 网络服务名被清掉时怎么重建
 
